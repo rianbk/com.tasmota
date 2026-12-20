@@ -165,7 +165,7 @@ export default class TasmotaDeviceBase extends Homey.Device {
     this.cleanup();
   }
 
-  async onDeleted(): Promise<void> {
+  onDeleted(): void {
     this.cleanup();
   }
 }
