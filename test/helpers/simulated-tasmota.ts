@@ -1,0 +1,384 @@
+/**
+ * A simulated Tasmota device built from a discovery fixture (test/fixtures/tasmota/).
+ * Pure state machine: it returns the MQTT messages a real device would publish and
+ * never touches the network. scripts/simulate-devices.ts and the tests run it over
+ * MQTT with test/helpers/simulated-connection.ts.
+ *
+ * Message formats follow the firmware source (tasmota/ at the tag in
+ * reference/sources/tasmota-src):
+ * - Power keys: POWER for one output, POWER<n> for more (GetPowerDevice, support.ino).
+ *   A power change publishes stat/<t>/RESULT {"POWERn":"ON"} then stat/<t>/POWERn ON
+ *   (MqttPublishPowerState, xdrv_02_9_mqtt.ino).
+ * - Light state: POWER, Dimmer, Color, HSBColor, White, CT, Channel; STATE adds Scheme,
+ *   Fade, Speed, LedTable (ResponseLightState, xdrv_04_light.ino). Dimmer +/- steps 10.
+ * - iFan: STATE reports POWER1 and FanSpeed only; FanSpeed +/- wraps 0-3 (xdrv_22_sonoff_ifan.ino).
+ * - Shutter: {"Shutter1":{"Position","Direction","Target","Tilt"}} (xdrv_27_shutter.ino).
+ * - State command: reply on stat/<t>/RESULT (CmndState, support_command.ino).
+ * Shutters and fans change instantly; there are no timers.
+ */
+import type { TasmotaFixture } from './fixtures.js';
+
+export interface SimMessage {
+  topic: string;
+  payload: string;
+  retain?: boolean;
+}
+
+const LIGHT_SUBTYPE = {
+  NONE: 0, SINGLE: 1, CW: 2, RGB: 3, RGBW: 4, RGBCW: 5,
+} as const;
+
+function hsvToRgb(hue: number, sat: number, value: number): number[] {
+  const c = value * (sat / 100);
+  const h = (hue % 360) / 60;
+  const x = c * (1 - Math.abs((h % 2) - 1));
+  const m = value - c;
+  const sectors = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]];
+  return sectors[Math.min(5, Math.floor(h))].map((v) => v + m);
+}
+const MAX_FAN_SPEED = 3;
+const DIMMER_STEP = 10;
+const CT_MIN = 153;
+const CT_MAX = 500;
+
+type Json = Record<string, unknown>;
+
+const onOff = (on: boolean) => (on ? 'ON' : 'OFF');
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const hex = (n: number) => Math.round(n).toString(16).toUpperCase().padStart(2, '0');
+
+export default class SimulatedTasmota {
+  readonly version: string;
+  readonly mac: string;
+  readonly topic: string;
+  readonly name: string;
+  /** Discovery config as published; change it with updateDiscovery() */
+  config: Json;
+  private readonly sensors: Json;
+  private readonly outputs: number;
+  private power: boolean[];
+  private fanSpeed = 0;
+  private dimmer = 100;
+  private hsb: [number, number, number] = [0, 0, 100];
+  private ct = CT_MIN;
+  private colorMode: 'rgb' | 'white' = 'white';
+  private fade = false;
+  private speed = 1;
+  private powerOnState = 3;
+  private shutter = {
+    position: 0, direction: 0, target: 0, tilt: 0,
+  };
+
+  private readonly startedAt = Date.now();
+
+  constructor(fixture: TasmotaFixture) {
+    const config = fixture.messages.find((m) => m.topic.endsWith('/config'))?.payload;
+    const sensors = fixture.messages.find((m) => m.topic.endsWith('/sensors'))?.payload;
+    if (!config || typeof config !== 'object') throw new Error(`${fixture.device} fixture has no discovery config`);
+    this.version = fixture.tasmota;
+    this.config = structuredClone(config);
+    this.sensors = typeof sensors === 'object' ? structuredClone(sensors) : { sn: {}, ver: 1 };
+    this.mac = this.config.mac as string;
+    this.topic = this.config.t as string;
+    this.name = ((this.config.fn as (string | null)[])[0] ?? this.config.dn) as string;
+
+    // devices_present: friendly names are filled up to it (and to at least one);
+    // a device that reports no outputs at all has none
+    const anyOutput = (this.config.rl as number[]).some((r) => r !== 0);
+    this.outputs = anyOutput ? (this.config.fn as (string | null)[]).filter((n) => n !== null).length : 0;
+    this.power = Array(this.outputs).fill(false);
+
+    const sn = this.sensors.sn as Json;
+    const shutter = sn.Shutter1 as Json | undefined;
+    if (shutter) {
+      this.shutter = {
+        position: shutter.Position as number, direction: 0, target: shutter.Position as number, tilt: (shutter.Tilt as number) ?? 0,
+      };
+    }
+  }
+
+  get isIfan(): boolean {
+    return this.config.if === 1;
+  }
+
+  get lightSubtype(): number {
+    return (this.config.lt_st as number) ?? 0;
+  }
+
+  /** 1-based output the PWM light uses (the last one), or 0 */
+  private get lightDevice(): number {
+    return this.lightSubtype > LIGHT_SUBTYPE.NONE ? this.outputs : 0;
+  }
+
+  private get hasShutter(): boolean {
+    return (this.config.rl as number[]).includes(3);
+  }
+
+  private powerKey(index: number): string {
+    return this.outputs > 1 ? `POWER${index}` : 'POWER';
+  }
+
+  private topicFor(prefix: 'cmnd' | 'stat' | 'tele', suffix: string): string {
+    return (this.config.ft as string)
+      .replace('%prefix%', prefix)
+      .replace('%topic%', this.topic) + suffix;
+  }
+
+  private result(payload: Json): SimMessage {
+    return { topic: this.topicFor('stat', 'RESULT'), payload: JSON.stringify(payload) };
+  }
+
+  // --- What the device publishes on its own ---
+
+  /** Retained discovery config and sensors, and the Online LWT, as at boot */
+  startupMessages(): SimMessage[] {
+    return [
+      this.discoveryMessage(),
+      { topic: `tasmota/discovery/${this.mac}/sensors`, payload: JSON.stringify(this.sensorsDiscovery()), retain: true },
+      { topic: this.lwtTopic, payload: this.config.onln as string, retain: true },
+    ];
+  }
+
+  get lwtTopic(): string {
+    return this.topicFor('tele', 'LWT');
+  }
+
+  get offlinePayload(): string {
+    return this.config.ofln as string;
+  }
+
+  discoveryMessage(): SimMessage {
+    return { topic: `tasmota/discovery/${this.mac}/config`, payload: JSON.stringify(this.config), retain: true };
+  }
+
+  /** Change discovery fields (ip, sw, ...) and return the retained config to republish */
+  updateDiscovery(changes: Json): SimMessage {
+    this.config = { ...this.config, ...changes };
+    return this.discoveryMessage();
+  }
+
+  stateTelemetry(): SimMessage {
+    return { topic: this.topicFor('tele', 'STATE'), payload: JSON.stringify(this.state()) };
+  }
+
+  sensorTelemetry(): SimMessage | null {
+    const sn = { ...this.sensorsDiscovery().sn as Json };
+    if (Object.keys(sn).length <= 1) return null; // Time only: no sensors
+    return { topic: this.topicFor('tele', 'SENSOR'), payload: JSON.stringify(sn) };
+  }
+
+  private sensorsDiscovery(): Json {
+    const sn: Json = { ...this.sensors.sn as Json, Time: new Date().toISOString().slice(0, 19) };
+    const energy = sn.ENERGY as Json | undefined;
+    if (energy && !this.power[0]) {
+      sn.ENERGY = {
+        ...energy, Power: 0, ApparentPower: 0, ReactivePower: 0, Current: 0,
+      };
+    }
+    if (sn.Shutter1) {
+      sn.Shutter1 = {
+        Position: this.shutter.position, Direction: this.shutter.direction, Target: this.shutter.target, Tilt: this.shutter.tilt,
+      };
+    }
+    return { ...this.sensors, sn };
+  }
+
+  /** STATE payload (MqttShowState): power, fan or light state, Wi-Fi */
+  state(): Json {
+    const uptime = Math.floor((Date.now() - this.startedAt) / 1000);
+    const state: Json = {
+      Time: new Date().toISOString().slice(0, 19),
+      Uptime: `0T${new Date(uptime * 1000).toISOString().slice(11, 19)}`,
+      UptimeSec: uptime,
+      Heap: 25,
+      SleepMode: 'Dynamic',
+      Sleep: 50,
+      LoadAvg: 19,
+      MqttCount: 1,
+    };
+    for (let i = 1; i <= this.outputs; i++) {
+      if (this.lightDevice && i >= this.lightDevice) {
+        Object.assign(state, this.lightState(true));
+        break;
+      }
+      state[this.powerKey(i)] = onOff(this.power[i - 1]);
+      if (this.isIfan) {
+        state.FanSpeed = this.fanSpeed;
+        break;
+      }
+    }
+    state.Wifi = {
+      AP: 1, SSId: 'HomeNet', BSSId: '00:00:5E:00:53:01', Channel: 6, Mode: '11n', RSSI: 80, Signal: -60, LinkCount: 1, Downtime: '0T00:00:03',
+    };
+    return state;
+  }
+
+  private lightState(telemetry: boolean): Json {
+    const st = this.lightSubtype;
+    const light: Json = { [this.powerKey(this.lightDevice)]: onOff(this.power[this.lightDevice - 1]), Dimmer: this.dimmer };
+    if (st > LIGHT_SUBTYPE.SINGLE) {
+      const channels = this.channels();
+      light.Color = channels.map((c) => hex(c * 2.55)).join('');
+      if (st >= LIGHT_SUBTYPE.RGB) light.HSBColor = this.hsb.join(',');
+      if (st === LIGHT_SUBTYPE.CW || st >= LIGHT_SUBTYPE.RGBW) light.White = this.colorMode === 'white' ? this.dimmer : 0;
+      if (st === LIGHT_SUBTYPE.CW || st === LIGHT_SUBTYPE.RGBCW) light.CT = this.ct;
+      light.Channel = channels.map(Math.round);
+    }
+    if (telemetry) {
+      if (st >= LIGHT_SUBTYPE.RGB) light.Scheme = 0;
+      Object.assign(light, { Fade: onOff(this.fade), Speed: this.speed, LedTable: 'ON' });
+    }
+    return light;
+  }
+
+  /** Channel levels 0-100 in Tasmota's order (R, G, B, then white channels) */
+  private channels(): number[] {
+    const st = this.lightSubtype;
+    const level = this.dimmer;
+    const rgb = this.colorMode === 'rgb' ? hsvToRgb(this.hsb[0], this.hsb[1], level) : [0, 0, 0];
+    const warm = (this.ct - CT_MIN) / (CT_MAX - CT_MIN);
+    const white = this.colorMode === 'white' ? level : 0;
+    switch (st) {
+      case LIGHT_SUBTYPE.CW: return [white * (1 - warm), white * warm];
+      case LIGHT_SUBTYPE.RGB: return rgb;
+      case LIGHT_SUBTYPE.RGBW: return [...rgb, white];
+      case LIGHT_SUBTYPE.RGBCW: return [...rgb, white * (1 - warm), white * warm];
+      default: return [level];
+    }
+  }
+
+  // --- Commands ---
+
+  /** Handle cmnd/<topic>/<command>, as the app (or anyone) sends it */
+  command(command: string, payload: string): SimMessage[] {
+    const cmd = command.toLowerCase();
+    const arg = payload.trim();
+    const powerMatch = cmd.match(/^power(\d*)$/);
+    if (powerMatch) return this.cmndPower(powerMatch[1] ? Number(powerMatch[1]) : 1, arg);
+
+    switch (cmd) {
+      case 'state':
+        return [this.result(this.state())];
+      case 'poweronstate':
+        if (/^[0-5]$/.test(arg)) this.powerOnState = Number(arg);
+        return [this.result({ PowerOnState: this.powerOnState })];
+      case 'fanspeed':
+        return this.isIfan ? this.cmndFanSpeed(arg) : [];
+      case 'dimmer':
+        return this.lightDevice ? this.cmndDimmer(arg) : [];
+      case 'ct':
+        if (!this.lightDevice || !/^\d+$/.test(arg)) return this.lightDevice ? [this.result(this.lightState(false))] : [];
+        this.ct = clamp(Number(arg), CT_MIN, CT_MAX);
+        this.colorMode = 'white';
+        return this.lightChanged();
+      case 'hsbcolor': {
+        if (!this.lightDevice) return [];
+        const parts = arg.split(',').map(Number);
+        if (parts.length === 3 && parts.every(Number.isFinite)) {
+          this.hsb = [clamp(parts[0], 0, 360), clamp(parts[1], 0, 100), clamp(parts[2], 0, 100)];
+          this.dimmer = this.hsb[2];
+          this.colorMode = 'rgb';
+          return this.lightChanged();
+        }
+        return [this.result(this.lightState(false))];
+      }
+      case 'fade':
+        if (!this.lightDevice) return [];
+        if (/^(0|1|on|off)$/i.test(arg)) this.fade = /^(1|on)$/i.test(arg);
+        return [this.result({ Fade: onOff(this.fade) })];
+      case 'speed':
+        if (!this.lightDevice) return [];
+        if (/^\d+$/.test(arg)) this.speed = clamp(Number(arg), 1, 40);
+        return [this.result({ Speed: this.speed })];
+      case 'shutterposition1':
+      case 'shutterposition':
+        return this.hasShutter && /^\d+$/.test(arg) ? this.moveShutter(clamp(Number(arg), 0, 100)) : [];
+      case 'shutteropen1':
+      case 'shutteropen':
+        return this.hasShutter ? this.moveShutter(100) : [];
+      case 'shutterclose1':
+      case 'shutterclose':
+        return this.hasShutter ? this.moveShutter(0) : [];
+      case 'shutterstop1':
+      case 'shutterstop':
+        if (!this.hasShutter) return [];
+        this.shutter.direction = 0;
+        this.shutter.target = this.shutter.position;
+        return [this.result({ Shutter1: this.shutterJson() })];
+      case 'shuttertilt1':
+      case 'shuttertilt':
+        if (!this.hasShutter || !/^-?\d+$/.test(arg)) return [];
+        this.shutter.tilt = clamp(Number(arg), -90, 90);
+        return [this.result({ Shutter1: this.shutterJson() })];
+      default:
+        return [this.result({ Command: 'Unknown' })];
+    }
+  }
+
+  /** A press of physical button <n> (toggles output n; on an iFan, button 1 is the light) */
+  pressButton(index = 1): SimMessage[] {
+    if (index < 1 || index > this.outputs) return [];
+    return this.cmndPower(index, 'TOGGLE');
+  }
+
+  private cmndPower(index: number, arg: string): SimMessage[] {
+    if (index < 1 || index > this.outputs) return [this.result({ Command: 'Unknown' })];
+    const current = this.power[index - 1];
+    const upper = arg.toUpperCase();
+    let next = current;
+    if (['1', 'ON'].includes(upper)) next = true;
+    else if (['0', 'OFF'].includes(upper)) next = false;
+    else if (['2', 'TOGGLE'].includes(upper)) next = !current;
+    this.power[index - 1] = next;
+    return this.publishPower(index);
+  }
+
+  private publishPower(index: number): SimMessage[] {
+    const key = this.powerKey(index);
+    return [
+      this.result({ [key]: onOff(this.power[index - 1]) }),
+      { topic: this.topicFor('stat', key), payload: onOff(this.power[index - 1]) },
+    ];
+  }
+
+  private cmndFanSpeed(arg: string): SimMessage[] {
+    let level = Number.NaN;
+    if (arg === '+') level = this.fanSpeed + 1 > MAX_FAN_SPEED ? 0 : this.fanSpeed + 1;
+    else if (arg === '-') level = this.fanSpeed - 1 < 0 ? MAX_FAN_SPEED : this.fanSpeed - 1;
+    else if (/^\d+$/.test(arg)) level = Number(arg);
+    if (level >= 0 && level <= MAX_FAN_SPEED) this.fanSpeed = level;
+    return [this.result({ FanSpeed: this.fanSpeed })];
+  }
+
+  private cmndDimmer(arg: string): SimMessage[] {
+    let level = Number.NaN;
+    if (arg === '+') level = Math.min(100, this.dimmer + DIMMER_STEP);
+    else if (arg === '-') level = Math.max(1, this.dimmer - DIMMER_STEP);
+    else if (/^\d+$/.test(arg)) level = Number(arg);
+    if (level >= 0 && level <= 100) {
+      this.dimmer = level;
+      this.hsb[2] = level;
+      this.power[this.lightDevice - 1] = level > 0;
+    }
+    return [this.result(this.lightState(false))];
+  }
+
+  /** A colour or CT change turns the light on, as in Tasmota */
+  private lightChanged(): SimMessage[] {
+    this.power[this.lightDevice - 1] = this.dimmer > 0;
+    return [this.result(this.lightState(false))];
+  }
+
+  private moveShutter(target: number): SimMessage[] {
+    this.shutter = {
+      ...this.shutter, position: target, target, direction: 0,
+    };
+    return [this.result({ Shutter1: this.shutterJson() })];
+  }
+
+  private shutterJson(): Json {
+    return {
+      Position: this.shutter.position, Direction: this.shutter.direction, Target: this.shutter.target, Tilt: this.shutter.tilt,
+    };
+  }
+}

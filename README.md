@@ -75,10 +75,11 @@ A device simulator is included for testing all driver types without physical Tas
 
 ```bash
 npm run sim                                    # broker from MQTT_URL in .env
+npm run sim -- --version 9.1.0                 # as an older Tasmota release
 npx tsx scripts/simulate-devices.ts mqtt://user:pass@broker:1883
 ```
 
-This publishes discovery payloads and telemetry for 7 simulated devices (light, switch, dual-relay, SetOption30 dual-relay, sensor, shutter, fan), answers commands, and removes its retained messages on exit. See [docs/testing-on-homey.md](docs/testing-on-homey.md) for the full end-to-end process on a real Homey.
+This runs 7 simulated devices (switch with energy monitor, dual relay, RGBCW light, shutter, iFan, sensor, SetOption30 dual relay) built from the same Tasmota discovery fixtures as the tests, for any supported Tasmota version. It answers commands, can play device-side events (button presses, going offline, firmware or IP changes), and removes its retained messages on exit. See [docs/testing-on-homey.md](docs/testing-on-homey.md) for the full end-to-end process on a real Homey.
 
 ## Contributing
 

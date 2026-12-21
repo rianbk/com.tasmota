@@ -33,32 +33,46 @@ Use `run` for the build under test, and `install` to leave the Homey on a known 
 
 ## Simulated devices
 
-`scripts/simulate-devices.ts` publishes Tasmota native discovery (retained) and telemetry every 10 s:
+`scripts/simulate-devices.ts` runs simulated devices built from the discovery fixtures in `test/fixtures/tasmota/` (the same files the tests use), so the simulator, CI and the firmware source agree. Each device has its own MQTT connection with a Tasmota-style last will, publishes retained discovery and `Online` at start, `tele/STATE` (and `tele/SENSOR` when it has sensors) every 10 s, and answers commands. The behaviour is in `test/helpers/simulated-tasmota.ts`, which cites the firmware source for each payload.
 
-| Name | MAC | Topic | Models |
-|---|---|---|---|
-| Kitchen Light | `AABB01010101` | `tasmota_kitchen_light` | RGBCW light |
-| Living Room Plug | `AABB02020202` | `tasmota_plug` | Relay **with** energy monitor (`ENERGY` in sensors discovery) |
-| Dual Switch (Dual Relay 1/2) | `AABB03030303` | `tasmota_dual` | Two relays, **no** energy monitor |
-| Temp Sensor | `AABB04040404` | `tasmota_temp` | AM2301 temperature/humidity |
-| Roller Blind | `AABB05050505` | `tasmota_blind` | Shutter |
-| Ceiling Fan | `AABB06060606` | `tasmota_fan` | iFan |
-| Light Relays (Hall Light, Stair Light) | `AABB07070707` | `tasmota_so30` | Two relays with `SetOption30 1` (relays as on/off lights) |
+| Fixture | Friendly names | MAC | Topic | Models |
+|---|---|---|---|---|
+| `plug-energy` | Desk Plug | `DC4F22A1B2C3` | `tasmota_A1B2C3` | Relay **with** energy monitor (`ENERGY` in sensors discovery) |
+| `dual-relay` | Porch, Garden | `DC4F22A1B2C4` | `tasmota_A1B2C4` | Two relays, **no** energy monitor |
+| `rgbcw-bulb` | Lounge Lamp | `DC4F22A1B2C5` | `tasmota_A1B2C5` | RGBCW light |
+| `shutter` | Blind, Blind 2 | `DC4F22A1B2C6` | `tasmota_A1B2C6` | Shutter (Shelly 2.5) |
+| `ifan03` | Ceiling Fan | `DC4F22A1B2C7` | `tasmota_A1B2C7` | iFan: fan, plus relay 1 as an on/off light |
+| `sensor-bme280` | Bedroom Climate | `DC4F22A1B2C8` | `tasmota_A1B2C8` | BME280 temperature, humidity, pressure |
+| `dual-relay-so30` | Hall Light, Stair Light | `DC4F22A1B2C9` | `tasmota_A1B2C9` | Two relays with `SetOption30 1` (relays as on/off lights) |
 
-Add a device to the `devices` array when a change needs a new shape, using payloads captured from real hardware where possible.
-
-```sh
-npm run sim          # run until Ctrl+C (or SIGTERM), then remove its retained messages
-npm run sim:clear    # only remove its retained messages (e.g. after a crash or kill -9)
-```
+Every fixture exists for each Tasmota version with native discovery (8.5.1, 9.1.0, 16.1.0). When a change needs a new device shape, add a fixture (see `test/fixtures/tasmota/README.md`); the simulator, pairing snapshots and firmware-version tests pick it up.
 
 ```sh
-npm run sim:watch    # in a second terminal: print commands sent to the simulated devices and their replies
+npm run sim                                         # every device, latest Tasmota version; Ctrl+C removes its retained messages
+npm run sim -- --version 9.1.0                      # every device as Tasmota 9.1.0
+npm run sim -- --devices ifan03,plug-energy@8.5.1   # a subset, each at its own version if given
+npm run sim -- --list                               # fixtures and their versions
+npm run sim:clear                                   # only remove its retained messages (e.g. after a crash or kill -9)
+npm run sim:watch                                   # in a second terminal: commands sent to the simulated devices and their replies
 ```
 
-All three read `MQTT_URL` from `.env` and mask credentials in output.
+All of these read `MQTT_URL` from `.env` and mask credentials in output. `--interval <seconds>` changes the telemetry interval.
 
-The simulator answers commands like Tasmota does (`RESULT`, and `STATE` on request) and **remembers** what it was told (`Power`, including `TOGGLE`, `FanSpeed`, `Dimmer`), so later telemetry doesn't undo a change you made in Homey. If the broker connection drops, it reconnects; it only exits on errors before the first connection, such as a wrong URL or bad credentials.
+The simulator **remembers** what it was told (`Power` including `TOGGLE`, `FanSpeed` including `+`/`-`, `Dimmer` including `+`/`-`, `CT`, `HSBColor`, `ShutterPosition`/`Open`/`Close`/`Stop`/`Tilt`, `PowerOnState`, `Fade`, `Speed`), so telemetry reflects changes made in Homey. Commands it doesn't model, and light commands to a device with no PWM light, get Tasmota's `{"Command":"Unknown"}` or no reply. If the broker connection drops, a device reconnects after 5 s; the simulator only exits on errors before the first connection, such as a wrong URL or bad credentials.
+
+### Scenarios
+
+Changes that start on the device rather than in Homey. Type them into the running simulator, or send them from another terminal with `npm run sim -- --do "<scenario>"`. `<device>` is the fixture name, topic or friendly name.
+
+| Scenario | What the device does | Check in Homey |
+|---|---|---|
+| `press <device> [n]` | Physical button: toggles output *n* (default 1) and reports it | The tile follows |
+| `local <device> <Command> [arg]` | Any change made on the device itself, e.g. `local ifan03 FanSpeed +`, `local rgbcw-bulb Dimmer 30` | The tile and detail follow |
+| `drop <device>` | Unclean disconnect (power cut): the broker publishes the `Offline` last will | Device goes unavailable |
+| `reconnect <device>` | Boots again: discovery and `Online` | Device comes back |
+| `ip <device> <address>` | Republishes retained discovery with a new IP | The IP setting updates |
+| `firmware <device> <version>` | Republishes retained discovery with a new `sw` | The firmware setting updates |
+| `list` | Shows each device and whether it is online | |
 
 ## Process
 
@@ -124,5 +138,5 @@ Claude can run the whole process: the CLI runs, the simulator, and the Homey web
 - A device's detail panel opens from a click on the tile's icon area, not its name text.
 - For Flow cards, **take a screenshot** of the card list. The accessibility tree and page text miss some cards (those with a hint icon, for example), so a text-only check can report cards as missing.
 - Browser automation may refuse to drive a tab the user is looking at: open a separate tab for the test and close it afterwards.
-- Leave real devices alone. Only pair, change and delete devices from the simulator table above.
+- Leave real devices alone. Only pair, change and delete devices from the simulator table above. Drive scenarios with `npm run sim -- --do "..."` (the simulator's stdin isn't available to a background run).
 - The settings page's MQTT host and port are in `#mqtt_host` / `#mqtt_port` inside the app settings iframe (after clicking Configure). Don't read the credential fields.
