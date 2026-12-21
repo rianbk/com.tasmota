@@ -1,0 +1,31 @@
+{
+  "actions": [
+    {
+      "id": "set_fan_preset",
+      "title": {
+        "en": "Set fan speed to a preset"
+      },
+      "titleFormatted": {
+        "en": "Set fan speed to [[speed]]"
+      },
+      "hint": {
+        "en": "Tasmota iFan speeds: off, low, medium or high."
+      },
+      "args": [
+        {
+          "type": "dropdown",
+          "name": "speed",
+          "title": {
+            "en": "Speed"
+          },
+          "values": [
+            { "id": "off", "title": { "en": "Off" } },
+            { "id": "low", "title": { "en": "Low" } },
+            { "id": "medium", "title": { "en": "Medium" } },
+            { "id": "high", "title": { "en": "High" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

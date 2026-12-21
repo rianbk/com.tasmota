@@ -14,7 +14,7 @@ Control your Tasmota-flashed devices directly from Homey using MQTT. Devices are
 | **Switch/Relay** | socket | on/off; power and energy readings on devices with an energy monitor |
 | **Sensor** | sensor | temperature, humidity, pressure |
 | **Shutter/Blind** | blinds | position, direction, tilt |
-| **Fan** (iFan) | fan | light on/off, fan speed (off/low/medium/high) |
+| **Fan** (iFan) | fan | light on/off, fan speed (Homey slider and Flow cards, plus a "Set fan speed to off/low/medium/high" action) |
 
 Multi-relay devices (e.g., Sonoff Dual, 4CH) automatically create separate Homey devices per channel.
 
@@ -74,10 +74,11 @@ homey app validate     # Validate for app store
 A device simulator is included for testing all driver types without physical Tasmota devices:
 
 ```bash
+npm run sim                                    # broker from MQTT_URL in .env
 npx tsx scripts/simulate-devices.ts mqtt://user:pass@broker:1883
 ```
 
-This publishes discovery payloads and telemetry for 6 simulated devices (light, switch, dual-relay, sensor, shutter, fan).
+This publishes discovery payloads and telemetry for 6 simulated devices (light, switch, dual-relay, sensor, shutter, fan), answers commands, and removes its retained messages on exit. See [docs/testing-on-homey.md](docs/testing-on-homey.md) for the full end-to-end process on a real Homey.
 
 ## Contributing
 

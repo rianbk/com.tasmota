@@ -11,5 +11,5 @@
     "outDir": ".homeybuild/",
     "sourceMap": true
   },
-  "exclude": ["test", "vitest.config.ts"]
+  "exclude": ["test", "vitest.config.ts", "scripts"]
 }
