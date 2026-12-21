@@ -9,8 +9,11 @@ import {
  */
 export default class TasmotaFanDevice extends TasmotaDeviceBase {
   async onInit(): Promise<void> {
-    await super.onInit();
+    // Before super.onInit(): that starts MQTT handling, and a STATE message
+    // arriving while fan_speed is removed and re-added fails with
+    // "Invalid Capability" (seen upgrading from v1.1.0).
     await this.migrateLegacyFanSpeed().catch(this.error);
+    await super.onInit();
 
     // Power1 controls the light on iFan devices
     this.registerCapabilityListener('onoff', async (value: boolean) => {
