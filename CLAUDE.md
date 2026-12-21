@@ -15,10 +15,13 @@ homey app validate     # Validate app structure before publishing
 npm test               # Run vitest test suite (tests live in test/, not alongside source)
 npx vitest run test/TopicBuilder.test.ts   # One test file
 npx vitest run -t "sanitize"               # Tests matching a name
+npx vitest run test/integration           # Real-MQTT tests against an in-process Aedes broker
 npm run sim            # Simulated Tasmota devices on the broker in .env (Ctrl+C cleans up)
 npm run sim:clear      # Remove the simulator's retained messages
 npm run sim:watch      # Print MQTT commands/replies for the simulated devices
 ```
+
+`test/integration/` runs `MqttClient` and `DiscoveryManager` against a real broker (`test/helpers/broker.ts`: `startBroker()`, `connectDevice()` with a Tasmota-style last will, `dropConnection()` for an unclean drop, `broker.subscribed()` to wait for a subscription, `broker.published` to check QoS and retain). Prefer it over mocking `mqtt` for anything about message flow; it needs Node 22.19+.
 
 End-to-end testing on a real Homey (old vs new build, simulated devices, cleanup): `docs/testing-on-homey.md`. Use it for changes to pairing, capabilities, migrations or MQTT handling, and put the results table in the PR. Stopping `homey app run` leaves the app uninstalled on the Homey: finish with `homey app install` from `main` (the doc has the commands).
 
