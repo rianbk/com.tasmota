@@ -39,6 +39,8 @@ npm test              # Run all tests
 npm test -- --watch   # Watch mode
 ```
 
+For changes to pairing, capabilities, migrations or MQTT handling, also test on a real Homey with simulated devices: see [docs/testing-on-homey.md](docs/testing-on-homey.md).
+
 ## Reporting Bugs
 
 Please include your Tasmota firmware version, device model, and relevant app logs from `homey app run`.

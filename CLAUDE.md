@@ -13,7 +13,11 @@ homey app validate     # Validate app structure before publishing
 
 ```bash
 npm test               # Run vitest test suite
+npm run sim            # Simulated Tasmota devices on the broker in .env (Ctrl+C cleans up)
+npm run sim:clear      # Remove the simulator's retained messages
 ```
+
+End-to-end testing on a real Homey (old vs new build, simulated devices, cleanup): `docs/testing-on-homey.md`. Use it for changes to pairing, capabilities, migrations or MQTT handling, and put the results table in the PR.
 
 ## Rules
 

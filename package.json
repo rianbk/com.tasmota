@@ -14,7 +14,9 @@
   "scripts": {
     "build": "tsc",
     "lint": "eslint --ext .js,.ts --ignore-path .gitignore .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sim": "npx --yes tsx scripts/simulate-devices.ts",
+    "sim:clear": "npx --yes tsx scripts/simulate-devices.ts --clear"
   },
   "dependencies": {
     "mqtt": "^5.15.2"
