@@ -12,7 +12,9 @@ homey app validate     # Validate app structure before publishing
 ```
 
 ```bash
-npm test               # Run vitest test suite
+npm test               # Run vitest test suite (tests live in test/, not alongside source)
+npx vitest run test/TopicBuilder.test.ts   # One test file
+npx vitest run -t "sanitize"               # Tests matching a name
 npm run sim            # Simulated Tasmota devices on the broker in .env (Ctrl+C cleans up)
 npm run sim:clear      # Remove the simulator's retained messages
 npm run sim:watch      # Print MQTT commands/replies for the simulated devices
@@ -29,6 +31,7 @@ End-to-end testing on a real Homey (old vs new build, simulated devices, cleanup
 - **Device data vs store vs settings** — only stable identifiers (MAC, serial) in device data object; dynamic values (IP) in store; user-configurable values in settings
 - **Guard state writes** — compare against current value before calling `setSettings()` or `setCapabilityValue()` to avoid unnecessary I/O on recurring telemetry
 - **ES module imports require `.js` extension** — even for `.ts` source files
+- **Node.js 22 runtime** — Homey runs apps on Node 22 from v12.9.0, the app's minimum (`compatibility`). `@types/node` stays on 22 (Dependabot ignores its majors) so newer Node APIs fail to compile. The build target stays `es2021`; changing it changes emitted class-field semantics
 - **Don't redefine system capabilities** — a custom capability with a system ID (e.g. `fan_speed`) replaces Homey's definition and loses its Flow cards (#55). Check homey-lib `assets/capability/capabilities/` first
 - **English only** — single locale (`en`), no other locale files
 - **Reference** — [Homey App SDK docs](https://apps.developer.homey.app/), [SDK v3 type definitions](https://apps-sdk-v3.developer.homey.app/)
@@ -53,7 +56,7 @@ Tasmota Device ←→ MQTT Broker ←→ MqttClient ←→ App (router) ←→ D
 
 ### Driver Pattern
 
-Drivers use a two-tier base class hierarchy:
+Drivers use a two-tier base class hierarchy. The base classes live in `drivers/TasmotaDriverBase.ts` and `drivers/TasmotaDeviceBase.ts` (not `lib/`); each driver folder (`drivers/tasmota_*/`) has `driver.ts`, `device.ts` and `driver.compose.json`:
 
 - **`TasmotaDriverBase`** → concrete driver — handles pairing by querying DiscoveryManager's cache. `filterDevice()` can return a single device, an array (for multi-relay), or null.
 - **`TasmotaDeviceBase`** → concrete device — registers an MQTT message handler with the app, handles LWT availability, parses STATE/RESULT/SENSOR payloads, and delegates to subclass overrides (`onTasmotaState`, `onTasmotaSensor`, `onMqttMessage`). Implements both `onUninit()` (app stop) and `onDeleted()` (device removed) for cleanup. Handles `onSettings()` for `PowerOnState` and queries it when device comes online. Multiple devices can share the same MQTT topic (multi-relay support).

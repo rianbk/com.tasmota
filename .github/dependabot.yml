@@ -12,6 +12,10 @@ updates:
       # Revisit when athombv/eslint-config-athom#57 (flat config) lands.
       - dependency-name: eslint
         update-types: [version-update:semver-major]
+      # Homey runs apps on Node.js 22 (Homey >=12.9.0, see "compatibility" in
+      # .homeycompose/app.json). Keep types on 22 so newer Node APIs fail to compile.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
