@@ -19,7 +19,6 @@ export default class TasmotaFanDevice extends TasmotaDeviceBase {
     // arriving while fan_speed is removed and re-added fails with
     // "Invalid Capability" (seen upgrading from v1.1.0).
     await this.migrateLegacyFanSpeed().catch(this.error);
-    await this.migrateLightOnoffTitle().catch(this.error);
     await super.onInit();
 
     this.registerCapabilityListener('onoff', async (value: boolean) => {
@@ -55,19 +54,6 @@ export default class TasmotaFanDevice extends TasmotaDeviceBase {
     if (level === undefined) throw new Error(`Unknown fan speed: ${preset}`);
     await this.setLevel(level);
     await this.setCapabilityValue('fan_speed', levelToFanSpeed(level));
-  }
-
-  /**
-   * Before #80 onoff switched the iFan's light and was titled "Light". It
-   * now runs the fan, so drop the title from devices paired then (#80).
-   */
-  private async migrateLightOnoffTitle(): Promise<void> {
-    if (!this.hasCapability('onoff')) return;
-    const options = this.getCapabilityOptions('onoff') as Record<string, unknown> | undefined;
-    if (!options || !('title' in options)) return;
-    this.log('Migrating onoff from the light to the fan');
-    const { title, ...rest } = options;
-    await this.setCapabilityOptions('onoff', rest);
   }
 
   /**

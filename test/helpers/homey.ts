@@ -186,7 +186,6 @@ export async function createDeviceUnderTest<T extends TasmotaDeviceBase>(
   driverCls: DriverClass, deviceCls: DeviceClass<T>, opts: {
     capabilities: string[];
     capabilityValues?: Record<string, unknown>;
-    capabilitiesOptions?: Record<string, Record<string, unknown>>;
     store?: Record<string, unknown>;
     settings?: Record<string, unknown>;
   },
@@ -200,7 +199,6 @@ export async function createDeviceUnderTest<T extends TasmotaDeviceBase>(
     settings,
     capabilities: opts.capabilities,
     capabilityValues: opts.capabilityValues,
-    capabilitiesOptions: opts.capabilitiesOptions,
     store: opts.store,
   });
   t.clearPublished();

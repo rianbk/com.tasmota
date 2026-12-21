@@ -58,7 +58,6 @@ describe('FanSpeed mapping (#55)', () => {
 /** The real TasmotaFanDevice on the test harness, with a spy for capability writes */
 async function createMockDevice(opts?: {
   capabilityValues?: Record<string, unknown>;
-  capabilitiesOptions?: Record<string, Record<string, unknown>>;
   store?: Record<string, unknown>;
 }) {
   const dut = await createDeviceUnderTest(TasmotaFanDriver, TasmotaFanDevice, {
@@ -172,25 +171,6 @@ describe('TasmotaFanDevice state sync', () => {
   it('STATE without FanSpeed does nothing', async () => {
     device.onTasmotaState({ Uptime: '10:00:00' });
     expect(device.setCapabilityValueSpy).not.toHaveBeenCalled();
-  });
-});
-
-describe('TasmotaFanDevice upgrade: onoff moves from the light to the fan (#80)', () => {
-  it('drops the old "Light" title from onoff', async () => {
-    const device = await createMockDevice({ capabilitiesOptions: { onoff: { title: { en: 'Light' } } } });
-    expect(device.dut.device.getCapabilityOptions('onoff')).toEqual({});
-    expect(device.dut.device.errors).toEqual([]);
-  });
-
-  it('leaves devices without the old title alone', async () => {
-    const spy = vi.spyOn(Homey.Device.prototype, 'setCapabilityOptions');
-    try {
-      const device = await createMockDevice({ capabilitiesOptions: { onoff: { setOnDim: false } } });
-      expect(spy).not.toHaveBeenCalled();
-      expect(device.dut.device.getCapabilityOptions('onoff')).toEqual({ setOnDim: false });
-    } finally {
-      spy.mockRestore();
-    }
   });
 });
 
