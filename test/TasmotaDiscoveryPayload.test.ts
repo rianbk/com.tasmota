@@ -61,6 +61,11 @@ describe('TasmotaDiscoveryPayload.parse', () => {
 });
 
 describe('getLightCapabilities', () => {
+  it('returns onoff without dim when lt_st is 0 (iFan light, SetOption30 relay: no Dimmer in Tasmota, #80)', () => {
+    const p = new TasmotaDiscoveryPayload(makeRaw({ rl: [RELAY_LIGHT], lt_st: 0, if: 1 }));
+    expect(p.getLightCapabilities()).toEqual(['onoff', 'measure_signal_strength', 'measure_wifi_percent']);
+  });
+
   it('returns onoff + dim for DIMMER', () => {
     const p = new TasmotaDiscoveryPayload(makeRaw({ lt_st: LIGHT_DIMMER }));
     const caps = p.getLightCapabilities();

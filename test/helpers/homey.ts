@@ -186,6 +186,7 @@ export async function createDeviceUnderTest<T extends TasmotaDeviceBase>(
   driverCls: DriverClass, deviceCls: DeviceClass<T>, opts: {
     capabilities: string[];
     capabilityValues?: Record<string, unknown>;
+    store?: Record<string, unknown>;
     settings?: Record<string, unknown>;
   },
 ): Promise<DeviceUnderTest<T>> {
@@ -198,6 +199,7 @@ export async function createDeviceUnderTest<T extends TasmotaDeviceBase>(
     settings,
     capabilities: opts.capabilities,
     capabilityValues: opts.capabilityValues,
+    store: opts.store,
   });
   t.clearPublished();
   const prefixOf = (topic: string) => topic.split('/').pop()!;

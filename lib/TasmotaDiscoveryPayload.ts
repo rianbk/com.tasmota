@@ -218,10 +218,14 @@ export class TasmotaDiscoveryPayload {
       : { min: 153, max: 500 };
   }
 
-  /** Get capabilities list for this light based on lt_st */
+  /**
+   * Get capabilities list for this light based on lt_st. With lt_st 0 (no PWM
+   * light: an iFan's light, or relays shown as lights with SetOption30) Tasmota
+   * has no Dimmer command, so the light is on/off only (#80).
+   */
   getLightCapabilities(): string[] {
-    const caps = ['onoff', 'dim'];
     const lt = this.lightSubtype;
+    const caps = lt > 0 ? ['onoff', 'dim'] : ['onoff'];
     if (lt >= LIGHT_CW) caps.push('light_temperature');
     if (lt >= LIGHT_RGB) caps.push('light_hue', 'light_saturation', 'light_mode');
     // RGBCW has both temperature and hue/sat (already added)

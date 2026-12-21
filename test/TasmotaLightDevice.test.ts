@@ -37,6 +37,7 @@ async function createMockDevice(opts?: {
   });
   const { device } = dut;
   return {
+    dut,
     get commands() {
       return dut.commands;
     },
@@ -289,5 +290,25 @@ describe('TasmotaLightDevice settings', () => {
       device.onTasmotaState({ POWER: 'ON', Dimmer: 50 });
       expect(device.setSettingsSpy).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('TasmotaLightDevice on/off-only lights (lt_st 0, #80)', () => {
+  it('removes dim from a light paired with it before #80', async () => {
+    const device = await createMockDevice({ settings: { lt_st: 0 }, capabilities: ['onoff', 'dim', 'measure_signal_strength'] });
+    expect(device.dut.device.hasCapability('dim')).toBe(false);
+    expect(device.dut.device.errors).toEqual([]);
+    await device.handler({ onoff: true });
+    expect(device.commands).toEqual([{ command: 'Power', payload: 'ON' }]);
+  });
+
+  it('keeps dim on dimmable lights', async () => {
+    const device = await createMockDevice({ settings: { lt_st: 1 }, capabilities: ['onoff', 'dim'] });
+    expect(device.dut.device.hasCapability('dim')).toBe(true);
+  });
+
+  it('keeps dim when lt_st is unknown', async () => {
+    const device = await createMockDevice({ settings: { lt_st: undefined }, capabilities: ['onoff', 'dim'] });
+    expect(device.dut.device.hasCapability('dim')).toBe(true);
   });
 });

@@ -65,11 +65,11 @@ The simulator answers commands like Tasmota does (`RESULT`, and `STATE` on reque
 
 If the Homey already has `main` installed (`homey app install`, see step 5), that is your baseline: skip to step 2.
 
-Otherwise build `main` from a separate worktree so your working branch isn't touched:
+Otherwise build `main` from a separate worktree so your working branch isn't touched. Give it its own `npm ci`: the Homey CLI checks production dependencies with `npm ls`, which fails on a symlinked `node_modules`.
 
 ```sh
 git worktree add --detach ../tasmota-main main
-ln -s "$PWD/node_modules" ../tasmota-main/node_modules
+(cd ../tasmota-main && npm ci)
 (cd ../tasmota-main && homey app run --remote)
 ```
 
@@ -106,7 +106,7 @@ Check the log stream for your change's log lines and errors, `npm run sim:watch`
 3. Stop `homey app run`. This leaves the app **uninstalled**, so put `main` back:
    ```sh
    git worktree add --detach ../tasmota-main origin/main
-   ln -s "$PWD/node_modules" ../tasmota-main/node_modules
+   (cd ../tasmota-main && npm ci)
    (cd ../tasmota-main && homey app install)
    git worktree remove --force ../tasmota-main
    ```

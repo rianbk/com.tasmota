@@ -73,6 +73,7 @@ interface DeviceInit {
   settings?: Record<string, unknown>;
   capabilities?: string[];
   capabilityValues?: Record<string, unknown>;
+  store?: Record<string, unknown>;
 }
 
 class Device extends SimpleClass {
@@ -82,6 +83,7 @@ class Device extends SimpleClass {
   private settings: Record<string, unknown>;
   private capabilities: string[];
   private values: Record<string, unknown>;
+  store: Record<string, unknown>;
   private available = true;
   unavailableMessage: string | null = null;
   capabilityListeners = new Map<string, Listener>();
@@ -95,6 +97,7 @@ class Device extends SimpleClass {
     this.capabilities = [...(init.capabilities ?? [])];
     this.values = Object.fromEntries(this.capabilities.map((c) => [c, null]));
     Object.assign(this.values, init.capabilityValues);
+    this.store = { ...init.store };
   }
 
   async onInit(): Promise<void> {}
@@ -140,6 +143,14 @@ class Device extends SimpleClass {
     this.capabilities = this.capabilities.filter((c) => c !== cap);
     delete this.values[cap];
     this.capabilityListeners.delete(cap);
+  }
+
+  getStoreValue(key: string): unknown {
+    return this.store[key] ?? null;
+  }
+
+  async setStoreValue(key: string, value: unknown): Promise<void> {
+    this.store[key] = value;
   }
 
   getCapabilityValue(cap: string): unknown {

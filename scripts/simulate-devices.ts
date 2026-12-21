@@ -136,7 +136,7 @@ const devices = [
     name: 'Ceiling Fan',
     mac: 'AABB06060606',
     topic: 'tasmota_fan',
-    rl: [1, 0, 0, 0, 0, 0, 0, 0],
+    rl: [2, 0, 0, 0, 0, 0, 0, 0], // iFan: relay 1 is the light (rl 2 from Tasmota 9.1, xdrv_12)
     lt_st: 0,
     if: 1,
     state: () => ({
