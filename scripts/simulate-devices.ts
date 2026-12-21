@@ -5,7 +5,8 @@
  * Usage:
  *   npm run sim                 # publish discovery + telemetry until Ctrl+C, then clean up
  *   npm run sim:clear           # only remove this simulator's retained messages from the broker
- *   npx tsx scripts/simulate-devices.ts [--clear] [mqtt://user:pass@host:port]
+ *   npm run sim:watch           # print commands sent to, and replies from, the simulated devices
+ *   npx tsx scripts/simulate-devices.ts [--clear|--watch] [mqtt://user:pass@host:port]
  *
  * Broker URL: the argument, else MQTT_URL from the environment or .env, else mqtt://localhost:1883.
  * Credentials are never printed.
@@ -25,6 +26,7 @@ function loadDotEnv(): void {
 loadDotEnv();
 const args = process.argv.slice(2);
 const clearOnly = args.includes('--clear');
+const watchOnly = args.includes('--watch');
 const brokerUrl = args.find((a) => !a.startsWith('--')) || process.env.MQTT_URL || 'mqtt://localhost:1883';
 const safeBrokerUrl = brokerUrl.replace(/(mqtts?:\/\/)[^@/]*@/, '$1***@');
 
@@ -147,6 +149,17 @@ const devices = [
   },
 ];
 
+/** State changed by commands (Power, FanSpeed, Dimmer), layered over each device's base state. */
+const commanded = new Map<string, Record<string, unknown>>();
+
+function currentState(dev: typeof devices[0]): Record<string, unknown> {
+  return { ...dev.state(), ...commanded.get(dev.topic) };
+}
+
+function remember(dev: typeof devices[0], values: Record<string, unknown>): void {
+  commanded.set(dev.topic, { ...commanded.get(dev.topic), ...values });
+}
+
 function makeDiscovery(dev: typeof devices[0]) {
   return JSON.stringify({
     dn: dev.name,
@@ -181,20 +194,33 @@ function clearRetained(done: () => void): void {
     `tasmota/discovery/${dev.mac}/sensors`,
     `tele/${dev.topic}/LWT`,
   ]);
-  let pending = topics.length;
-  for (const topic of topics) {
-    client.publish(topic, '', { retain: true, qos: 1 }, () => {
-      pending -= 1;
-      if (pending === 0) done();
-    });
-  }
+  Promise.all(topics.map((topic) => client.publishAsync(topic, '', { retain: true, qos: 1 })))
+    .catch((err) => console.error('Failed to clear retained messages:', err.message))
+    .finally(done);
 }
 
 function finish(): void {
   client.end(false, {}, () => process.exit(0));
 }
 
+let started = false;
+
 client.on('connect', () => {
+  if (started) {
+    // mqtt.js reconnects by itself; listeners and telemetry are already running.
+    console.log('Reconnected to broker.');
+    return;
+  }
+  started = true;
+  if (watchOnly) {
+    const topics = devices.flatMap((dev) => [`cmnd/${dev.topic}/#`, `stat/${dev.topic}/#`, `tele/${dev.topic}/LWT`]);
+    client.subscribe(topics);
+    client.on('message', (topic, payload) => {
+      console.log(`${new Date().toISOString()} ${topic} ${payload.toString().slice(0, 300)}`);
+    });
+    console.log('Watching simulated device topics (cmnd, stat, LWT). Ctrl+C to stop.');
+    return;
+  }
   if (clearOnly) {
     console.log('Connected. Removing retained messages for 6 simulated devices...');
     clearRetained(() => {
@@ -240,13 +266,20 @@ client.on('connect', () => {
           const resultTopic = `stat/${dev.topic}/RESULT`;
 
           if (command === 'STATE') {
-            client.publish(`stat/${dev.topic}/STATE`, JSON.stringify(dev.state()));
+            client.publish(`stat/${dev.topic}/STATE`, JSON.stringify(currentState(dev)));
           } else if (command === 'Power' || command.startsWith('Power')) {
-            client.publish(resultTopic, JSON.stringify({ [command.toUpperCase()]: msg.toUpperCase() }));
+            const key = command.toUpperCase();
+            const previous = currentState(dev)[key] ?? currentState(dev)['POWER'];
+            const toggled = previous === 'ON' ? 'OFF' : 'ON';
+            const value = msg.toUpperCase() === 'TOGGLE' ? toggled : msg.toUpperCase();
+            remember(dev, { [key]: value });
+            client.publish(resultTopic, JSON.stringify({ [key]: value }));
           } else if (command === 'PowerOnState') {
             client.publish(resultTopic, JSON.stringify({ PowerOnState: parseInt(msg, 10) || 3 }));
           } else if (command === 'FanSpeed') {
-            client.publish(resultTopic, JSON.stringify({ FanSpeed: parseInt(msg, 10) || 0 }));
+            const speed = Math.min(3, Math.max(0, parseInt(msg, 10) || 0));
+            remember(dev, { FanSpeed: speed });
+            client.publish(resultTopic, JSON.stringify({ FanSpeed: speed }));
           } else if (command === 'ShutterPosition') {
             const pos = parseInt(msg, 10) || 0;
             client.publish(resultTopic, JSON.stringify({
@@ -254,7 +287,11 @@ client.on('connect', () => {
                 Position: pos, Direction: 0, Target: pos, Tilt: 0,
               },
             }));
-          } else if (command === 'Dimmer' || command === 'CT' || command === 'HSBColor') {
+          } else if (command === 'Dimmer') {
+            const dimmer = Math.min(100, Math.max(0, parseInt(msg, 10) || 0));
+            remember(dev, { Dimmer: dimmer });
+            client.publish(resultTopic, JSON.stringify({ Dimmer: dimmer }));
+          } else if (command === 'CT' || command === 'HSBColor') {
             client.publish(resultTopic, JSON.stringify({ [command]: msg }));
           }
         }
@@ -266,7 +303,7 @@ client.on('connect', () => {
   const interval = setInterval(() => {
     for (const dev of devices) {
       // STATE telemetry
-      client.publish(`tele/${dev.topic}/STATE`, JSON.stringify(dev.state()));
+      client.publish(`tele/${dev.topic}/STATE`, JSON.stringify(currentState(dev)));
 
       // SENSOR telemetry
       if ((dev as any).sensor) {
@@ -289,5 +326,11 @@ client.on('connect', () => {
 
 client.on('error', (err) => {
   console.error('MQTT error:', err.message);
-  process.exit(1);
+  // Before the first connection (wrong URL, bad credentials) give up; after it,
+  // mqtt.js keeps reconnecting, so a network blip doesn't strand retained messages.
+  if (!started) process.exit(1);
+});
+
+client.on('offline', () => {
+  if (started) console.log('Broker connection lost, reconnecting...');
 });

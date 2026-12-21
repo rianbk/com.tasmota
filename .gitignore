@@ -7,4 +7,5 @@
 coverage/
 .claude/
 art/
-scripts/
+scripts/*
+!scripts/simulate-devices.ts

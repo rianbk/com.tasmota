@@ -15,9 +15,10 @@ homey app validate     # Validate app structure before publishing
 npm test               # Run vitest test suite
 npm run sim            # Simulated Tasmota devices on the broker in .env (Ctrl+C cleans up)
 npm run sim:clear      # Remove the simulator's retained messages
+npm run sim:watch      # Print MQTT commands/replies for the simulated devices
 ```
 
-End-to-end testing on a real Homey (old vs new build, simulated devices, cleanup): `docs/testing-on-homey.md`. Use it for changes to pairing, capabilities, migrations or MQTT handling, and put the results table in the PR.
+End-to-end testing on a real Homey (old vs new build, simulated devices, cleanup): `docs/testing-on-homey.md`. Use it for changes to pairing, capabilities, migrations or MQTT handling, and put the results table in the PR. Stopping `homey app run` leaves the app uninstalled on the Homey: finish with `homey app install` from `main` (the doc has the commands).
 
 ## Rules
 
@@ -28,6 +29,7 @@ End-to-end testing on a real Homey (old vs new build, simulated devices, cleanup
 - **Device data vs store vs settings** — only stable identifiers (MAC, serial) in device data object; dynamic values (IP) in store; user-configurable values in settings
 - **Guard state writes** — compare against current value before calling `setSettings()` or `setCapabilityValue()` to avoid unnecessary I/O on recurring telemetry
 - **ES module imports require `.js` extension** — even for `.ts` source files
+- **Don't redefine system capabilities** — a custom capability with a system ID (e.g. `fan_speed`) replaces Homey's definition and loses its Flow cards (#55). Check homey-lib `assets/capability/capabilities/` first
 - **English only** — single locale (`en`), no other locale files
 - **Reference** — [Homey App SDK docs](https://apps.developer.homey.app/), [SDK v3 type definitions](https://apps-sdk-v3.developer.homey.app/)
 
@@ -64,7 +66,7 @@ Drivers use a two-tier base class hierarchy:
 | `tasmota_switch` | socket | `hasRelay()` (rl=1, not light) | onoff; measure_power, meter_power only if sensors discovery has `ENERGY` |
 | `tasmota_sensor` | sensor | `hasSensorOnly()` (all rl=0) | measure_temperature, measure_humidity, measure_pressure |
 | `tasmota_shutter` | blinds | `hasShutter()` (rl=3) | windowcoverings_set, windowcoverings_state, windowcoverings_tilt_set |
-| `tasmota_fan` | fan | `isIfan` (if>0) | onoff (light), fan_speed (off/low/medium/high) |
+| `tasmota_fan` | fan | `isIfan` (if>0) | onoff (light), system fan_speed (0–1 ↔ Tasmota FanSpeed 0–3, `lib/FanSpeed.ts`); "Set fan speed to" preset Flow action |
 
 Multi-relay devices (e.g., Sonoff Dual) create separate Homey devices per relay, each with a `relay_index` setting targeting `Power1`/`Power2`/etc.
 

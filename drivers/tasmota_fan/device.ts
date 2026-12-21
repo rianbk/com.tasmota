@@ -1,28 +1,48 @@
 import TasmotaDeviceBase from '../TasmotaDeviceBase.js';
-
-const SPEED_TO_COMMAND: Record<string, string> = {
-  off: '0', low: '1', medium: '2', high: '3',
-};
-const COMMAND_TO_SPEED: Record<number, string> = {
-  0: 'off', 1: 'low', 2: 'medium', 3: 'high',
-};
+import {
+  FAN_PRESETS, fanSpeedToLevel, legacyFanSpeedToNumber, levelToFanSpeed,
+} from '../../lib/FanSpeed.js';
 
 /**
  * Tasmota iFan device.
- * Handles fan speed control and the built-in light relay.
+ * Handles fan speed control (Homey's system fan_speed, 0-1) and the built-in light relay.
  */
 export default class TasmotaFanDevice extends TasmotaDeviceBase {
   async onInit(): Promise<void> {
     await super.onInit();
+    await this.migrateLegacyFanSpeed().catch(this.error);
 
     // Power1 controls the light on iFan devices
     this.registerCapabilityListener('onoff', async (value: boolean) => {
       this.sendCommand('Power1', value ? 'ON' : 'OFF');
     });
 
-    this.registerCapabilityListener('fan_speed', async (value: string) => {
-      this.sendCommand('FanSpeed', SPEED_TO_COMMAND[value] ?? '0');
+    this.registerCapabilityListener('fan_speed', async (value: number) => {
+      this.sendCommand('FanSpeed', String(fanSpeedToLevel(value)));
     });
+  }
+
+  /** Run listener for the "Set fan speed to off/low/medium/high" Flow action. */
+  async setFanPreset(preset: string): Promise<void> {
+    const level = FAN_PRESETS[preset];
+    if (level === undefined) throw new Error(`Unknown fan speed: ${preset}`);
+    this.sendCommand('FanSpeed', String(level));
+    await this.setCapabilityValue('fan_speed', levelToFanSpeed(level));
+  }
+
+  /**
+   * Up to v1.1.0 the app defined its own enum `fan_speed` ('off'..'high'), which
+   * hid Homey's system fan_speed Flow cards (#55). Devices paired then still
+   * hold a string value: convert it to the system capability's number.
+   */
+  private async migrateLegacyFanSpeed(): Promise<void> {
+    if (!this.hasCapability('fan_speed')) return;
+    const legacy = legacyFanSpeedToNumber(this.getCapabilityValue('fan_speed'));
+    if (legacy === null) return;
+    this.log(`Migrating fan_speed from enum to number (${legacy})`);
+    await this.removeCapability('fan_speed');
+    await this.addCapability('fan_speed');
+    await this.setCapabilityValue('fan_speed', legacy);
   }
 
   protected override onTasmotaState(data: Record<string, unknown>): void {
@@ -34,9 +54,8 @@ export default class TasmotaFanDevice extends TasmotaDeviceBase {
     }
 
     const fanSpeed = data['FanSpeed'] as number | undefined;
-    if (fanSpeed != null) {
-      const speed = COMMAND_TO_SPEED[fanSpeed] ?? 'off';
-      this.setCapabilityValueIfChanged('fan_speed', speed);
+    if (typeof fanSpeed === 'number') {
+      this.setCapabilityValueIfChanged('fan_speed', levelToFanSpeed(fanSpeed));
     }
   }
 }

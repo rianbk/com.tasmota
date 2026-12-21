@@ -73,6 +73,62 @@
     }
   },
   "homeyCommunityTopicId": 153905,
+  "flow": {
+    "actions": [
+      {
+        "id": "set_fan_preset",
+        "title": {
+          "en": "Set fan speed to a preset"
+        },
+        "titleFormatted": {
+          "en": "Set fan speed to [[speed]]"
+        },
+        "hint": {
+          "en": "Tasmota iFan speeds: off, low, medium or high."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=tasmota_fan"
+          },
+          {
+            "type": "dropdown",
+            "name": "speed",
+            "title": {
+              "en": "Speed"
+            },
+            "values": [
+              {
+                "id": "off",
+                "title": {
+                  "en": "Off"
+                }
+              },
+              {
+                "id": "low",
+                "title": {
+                  "en": "Low"
+                }
+              },
+              {
+                "id": "medium",
+                "title": {
+                  "en": "Medium"
+                }
+              },
+              {
+                "id": "high",
+                "title": {
+                  "en": "High"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
   "drivers": [
     {
       "name": {
@@ -734,41 +790,6 @@
     }
   ],
   "capabilities": {
-    "fan_speed": {
-      "type": "enum",
-      "title": {
-        "en": "Fan Speed"
-      },
-      "values": [
-        {
-          "id": "off",
-          "title": {
-            "en": "Off"
-          }
-        },
-        {
-          "id": "low",
-          "title": {
-            "en": "Low"
-          }
-        },
-        {
-          "id": "medium",
-          "title": {
-            "en": "Medium"
-          }
-        },
-        {
-          "id": "high",
-          "title": {
-            "en": "High"
-          }
-        }
-      ],
-      "uiComponent": "picker",
-      "getable": true,
-      "setable": true
-    },
     "measure_wifi_percent": {
       "type": "number",
       "title": {
