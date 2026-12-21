@@ -13,6 +13,7 @@ import type { TasmotaDiscoveryPayload } from '../../lib/TasmotaDiscoveryPayload.
 import {
   startBroker, connectDevice, dropConnection, nextEvent, type TestBroker,
 } from '../helpers/broker.js';
+import { listFixtures, loadFixture, message } from '../helpers/fixtures.js';
 
 const MAC = 'AABBCCDDEEFF';
 const TOPIC = 'tasmota_AABBCC';
@@ -54,37 +55,6 @@ function currentConfig(overrides: Record<string, unknown> = {}) {
     sht: [],
     ver: 1,
     ...overrides,
-  };
-}
-
-/**
- * Tasmota 8.5.1, the first release with native discovery
- * (xdrv_12_home_assistant.ino at v8.5.1): no ty, if, swn or sho, and no so 4 or 82.
- */
-function v851Config() {
-  return {
-    ip: '10.0.0.5',
-    dn: 'Tasmota',
-    fn: ['Plug', null, null, null, null, null, null, null],
-    hn: 'tasmota-AABBCC-1234',
-    mac: MAC,
-    md: 'Sonoff Basic',
-    ofln: 'Offline',
-    onln: 'Online',
-    state: ['OFF', 'ON', 'TOGGLE', 'HOLD'],
-    sw: '8.5.1',
-    t: TOPIC,
-    ft: '%prefix%/%topic%/',
-    tp: ['cmnd', 'stat', 'tele'],
-    rl: [1, 0, 0, 0, 0, 0, 0, 0],
-    swc: [-1, -1, -1, -1, -1, -1, -1, -1],
-    btn: [0, 0, 0, 0],
-    so: {
-      11: 0, 13: 0, 17: 1, 20: 0, 30: 0, 68: 0, 73: 0, 80: 0,
-    },
-    lk: 1,
-    lt_st: 0,
-    ver: 1,
   };
 }
 
@@ -130,17 +100,6 @@ describe('DiscoveryManager (real broker)', () => {
     expect(mac).toBe(MAC);
     expect(config.topic).toBe(TOPIC);
     await expect.poll(() => discovery.getDevice(MAC)?.online).toBe(true);
-  });
-
-  it('discovers a Tasmota 8.5.1 device', async () => {
-    await announce(v851Config());
-    const discovered = nextEvent<[string, TasmotaDiscoveryPayload]>(discovery, 'device_discovered');
-    await startApp();
-
-    const [mac, config] = await discovered;
-    expect(mac).toBe(MAC);
-    expect(config.hasRelay()).toBe(true);
-    expect(config.isIfan).toBe(false);
   });
 
   it('discovers a device that announces itself after the app connected', async () => {
@@ -227,5 +186,22 @@ describe('DiscoveryManager (real broker)', () => {
     const [topic, payload] = await result;
     expect(topic).toBe(`stat/${TOPIC}/RESULT`);
     expect(JSON.parse(payload)).toEqual({ POWER: 'ON' });
+  });
+
+  it.each(listFixtures())('discovers the Tasmota $version $name fixture with its sensors and LWT', async ({ version, name }) => {
+    const fixture = loadFixture(version, name);
+    for (const msg of fixture.messages) {
+      const { payload } = message(fixture, msg.topic.slice(msg.topic.lastIndexOf('/')));
+      await device.publishAsync(msg.topic, payload, { retain: msg.retain, qos: msg.qos });
+    }
+    const mac = message(fixture, '/config').topic.split('/')[2];
+    const discovered = nextEvent<[string, TasmotaDiscoveryPayload]>(discovery, 'device_discovered');
+    await startApp();
+
+    const [discoveredMac, config] = await discovered;
+    expect(discoveredMac).toBe(mac);
+    expect(config.firmware).toBe(version);
+    await expect.poll(() => discovery.getDevice(mac)?.sensors?.ver).toBe(1);
+    await expect.poll(() => discovery.getDevice(mac)?.online).toBe(true);
   });
 });

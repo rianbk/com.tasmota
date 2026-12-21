@@ -21,7 +21,7 @@ Multi-relay devices (e.g., Sonoff Dual, 4CH) automatically create separate Homey
 ## Requirements
 
 - **Homey Pro** with Homey firmware 12.9+
-- **Tasmota v9.2+** on your devices
+- **Tasmota 9.1 or later** on your devices. Tasmota 8.5.1 also sends discovery, but it doesn't identify lights, shutters, fans or sensor-only devices, so they pair as plain switches.
 - **MQTT broker** on your network (e.g., Mosquitto). A broker app running on the same Homey also works: enter the Homey's LAN IP address as the broker host, not `localhost` or `127.0.0.1`, because Homey apps run in separate sandboxes. Point your Tasmota devices at the same IP and port.
 - Tasmota's `SetOption19` must be `0` (native discovery — this is the default)
 
