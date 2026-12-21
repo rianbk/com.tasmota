@@ -324,9 +324,11 @@ exports[`Tasmota 9.1.0 ifan03 > pairing and commands 1`] = `
         "measure_wifi_percent",
       ],
       "commands": [
-        "{"onoff":true} → Power1 ON",
+        "{"onoff":true} → FanSpeed 2",
         "{"fan_speed":0.67} → FanSpeed 2",
         "Flow: Set fan speed to high → FanSpeed 3",
+        "{"onoff":false} → FanSpeed 0",
+        "{"onoff":true} → FanSpeed 3",
       ],
       "errors": [],
       "id": "DC4F22A1B2C7",
@@ -342,24 +344,21 @@ exports[`Tasmota 9.1.0 ifan03 > pairing and commands 1`] = `
     {
       "capabilities": [
         "onoff",
-        "dim",
         "measure_signal_strength",
         "measure_wifi_percent",
       ],
       "commands": [
         "{"onoff":true} → Power ON",
-        "{"dim":0.5} → Dimmer 50",
         "{"onoff":false} → Power OFF",
       ],
       "errors": [],
       "id": "DC4F22A1B2C7",
-      "name": "Ceiling Fan",
+      "name": "Ceiling Fan Light",
       "settings": {
         "ct_max": 500,
         "ct_min": 153,
       },
       "valuesAfterSensors": {
-        "dim": 0.5,
         "onoff": false,
       },
     },
@@ -555,9 +554,11 @@ exports[`Tasmota 16.1.0 ifan03 > pairing and commands 1`] = `
         "measure_wifi_percent",
       ],
       "commands": [
-        "{"onoff":true} → Power1 ON",
+        "{"onoff":true} → FanSpeed 2",
         "{"fan_speed":0.67} → FanSpeed 2",
         "Flow: Set fan speed to high → FanSpeed 3",
+        "{"onoff":false} → FanSpeed 0",
+        "{"onoff":true} → FanSpeed 3",
       ],
       "errors": [],
       "id": "DC4F22A1B2C7",
@@ -573,24 +574,21 @@ exports[`Tasmota 16.1.0 ifan03 > pairing and commands 1`] = `
     {
       "capabilities": [
         "onoff",
-        "dim",
         "measure_signal_strength",
         "measure_wifi_percent",
       ],
       "commands": [
         "{"onoff":true} → Power ON",
-        "{"dim":0.5} → Dimmer 50",
         "{"onoff":false} → Power OFF",
       ],
       "errors": [],
       "id": "DC4F22A1B2C7",
-      "name": "Ceiling Fan",
+      "name": "Ceiling Fan Light",
       "settings": {
         "ct_max": 500,
         "ct_min": 153,
       },
       "valuesAfterSensors": {
-        "dim": 0.5,
         "onoff": false,
       },
     },

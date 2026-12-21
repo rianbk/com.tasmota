@@ -6,6 +6,8 @@ import TasmotaDeviceBase from '../TasmotaDeviceBase.js';
  */
 export default class TasmotaLightDevice extends TasmotaDeviceBase {
   async onInit(): Promise<void> {
+    // Before super.onInit(), like the fan's migration: no MQTT handling yet
+    await this.migrateOnOffOnlyDim().catch(this.error);
     await super.onInit();
 
     // All light capabilities in one debounced listener (Homey best practice: coupled & debounced)
@@ -60,6 +62,16 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
 
       // light_mode: no command needed — mode is implicit from the last CT or HSBColor sent
     }, 500);
+  }
+
+  /**
+   * Before #80 every light got dim, including on/off-only lights (lt_st 0:
+   * an iFan's light, SetOption30 relays), where Tasmota rejects Dimmer (#80).
+   */
+  private async migrateOnOffOnlyDim(): Promise<void> {
+    if (this.getSetting('lt_st') !== 0 || !this.hasCapability('dim')) return;
+    this.log('Removing dim from an on/off-only light');
+    await this.removeCapability('dim');
   }
 
   async onSettings({ oldSettings, newSettings, changedKeys }: {

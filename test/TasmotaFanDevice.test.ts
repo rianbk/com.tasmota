@@ -56,10 +56,14 @@ describe('FanSpeed mapping (#55)', () => {
 });
 
 /** The real TasmotaFanDevice on the test harness, with a spy for capability writes */
-async function createMockDevice(opts?: { capabilityValues?: Record<string, unknown> }) {
+async function createMockDevice(opts?: {
+  capabilityValues?: Record<string, unknown>;
+  capabilitiesOptions?: Record<string, Record<string, unknown>>;
+  store?: Record<string, unknown>;
+}) {
   const dut = await createDeviceUnderTest(TasmotaFanDriver, TasmotaFanDevice, {
     capabilities: ['onoff', 'fan_speed', 'measure_signal_strength', 'measure_wifi_percent'],
-    capabilityValues: opts?.capabilityValues,
+    ...opts,
   });
   return {
     dut,
@@ -83,14 +87,36 @@ describe('TasmotaFanDevice capability listeners', () => {
     device = await createMockDevice();
   });
 
-  it('onoff true sends Power1 ON', async () => {
-    await device.onoffListener(true);
-    expect(device.commands).toEqual([{ command: 'Power1', payload: 'ON' }]);
+  // On an iFan, Power1 is the light: the fan device must never send it (#80)
+  it('onoff false sends FanSpeed 0', async () => {
+    await device.onoffListener(false);
+    expect(device.commands).toEqual([{ command: 'FanSpeed', payload: '0' }]);
   });
 
-  it('onoff false sends Power1 OFF', async () => {
+  it('onoff true with no earlier speed resumes medium', async () => {
+    await device.onoffListener(true);
+    expect(device.commands).toEqual([{ command: 'FanSpeed', payload: '2' }]);
+  });
+
+  it('onoff true resumes the last speed set from Homey', async () => {
+    await device.fanSpeedListener(1);
     await device.onoffListener(false);
-    expect(device.commands).toEqual([{ command: 'Power1', payload: 'OFF' }]);
+    await device.onoffListener(true);
+    expect(device.commands.map((c) => c.payload)).toEqual(['3', '0', '3']);
+  });
+
+  it('onoff true resumes the last speed reported by the device', async () => {
+    device.onTasmotaState({ FanSpeed: 1 });
+    device.onTasmotaState({ FanSpeed: 0 });
+    await Promise.resolve();
+    await device.onoffListener(true);
+    expect(device.commands).toEqual([{ command: 'FanSpeed', payload: '1' }]);
+  });
+
+  it('the last speed survives an app restart (device store)', async () => {
+    const restarted = await createMockDevice({ store: { last_on_level: 3 } });
+    await restarted.onoffListener(true);
+    expect(restarted.commands).toEqual([{ command: 'FanSpeed', payload: '3' }]);
   });
 
   it.each([[0, '0'], [0.33, '1'], [0.67, '2'], [1, '3'], [0.5, '2']])('fan_speed %s sends FanSpeed %s', async (value, payload) => {
@@ -98,10 +124,18 @@ describe('TasmotaFanDevice capability listeners', () => {
     expect(device.commands).toEqual([{ command: 'FanSpeed', payload }]);
   });
 
-  it('preset action sends FanSpeed and updates fan_speed', async () => {
+  it('fan_speed 0 turns onoff off, a speed turns it on', async () => {
+    await device.fanSpeedListener(0.67);
+    expect(device.dut.device.getCapabilityValue('onoff')).toBe(true);
+    await device.fanSpeedListener(0);
+    expect(device.dut.device.getCapabilityValue('onoff')).toBe(false);
+  });
+
+  it('preset action sends FanSpeed and updates fan_speed and onoff', async () => {
     await device.setFanPreset('medium');
     expect(device.commands).toEqual([{ command: 'FanSpeed', payload: '2' }]);
     expect(device.setCapabilityValueSpy).toHaveBeenCalledWith('fan_speed', 0.67);
+    expect(device.dut.device.getCapabilityValue('onoff')).toBe(true);
   });
 
   it('preset action rejects unknown presets', async () => {
@@ -114,36 +148,49 @@ describe('TasmotaFanDevice state sync', () => {
   let device: MockDevice;
 
   beforeEach(async () => {
-    device = await createMockDevice();
+    device = await createMockDevice({ capabilityValues: { onoff: false, fan_speed: 0 } });
   });
 
-  it('STATE with POWER1 ON and FanSpeed 2', async () => {
-    device.onTasmotaState({ POWER1: 'ON', FanSpeed: 2 });
-    expect(device.setCapabilityValueSpy).toHaveBeenCalledWith('onoff', true);
+  it('STATE with FanSpeed 2 sets fan_speed and onoff on', async () => {
+    device.onTasmotaState({ POWER1: 'OFF', FanSpeed: 2 });
     expect(device.setCapabilityValueSpy).toHaveBeenCalledWith('fan_speed', 0.67);
-  });
-
-  it('STATE with POWER1 OFF and FanSpeed 0', async () => {
-    device.onTasmotaState({ POWER1: 'OFF', FanSpeed: 0 });
-    expect(device.setCapabilityValueSpy).toHaveBeenCalledWith('onoff', false);
-    expect(device.setCapabilityValueSpy).toHaveBeenCalledWith('fan_speed', 0);
-  });
-
-  it('STATE with only FanSpeed 3', async () => {
-    device.onTasmotaState({ FanSpeed: 3 });
-    expect(device.setCapabilityValueSpy).toHaveBeenCalledWith('fan_speed', 1);
-    expect(device.setCapabilityValueSpy).not.toHaveBeenCalledWith('onoff', expect.anything());
-  });
-
-  it('STATE with only POWER1', async () => {
-    device.onTasmotaState({ POWER1: 'ON' });
     expect(device.setCapabilityValueSpy).toHaveBeenCalledWith('onoff', true);
-    expect(device.setCapabilityValueSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('STATE without POWER1 or FanSpeed does nothing', async () => {
+  it('STATE with FanSpeed 0 sets onoff off, whatever the light (POWER1) is doing', async () => {
+    const on = await createMockDevice({ capabilityValues: { onoff: true, fan_speed: 1 } });
+    on.onTasmotaState({ POWER1: 'ON', FanSpeed: 0 });
+    expect(on.setCapabilityValueSpy).toHaveBeenCalledWith('onoff', false);
+    expect(on.setCapabilityValueSpy).toHaveBeenCalledWith('fan_speed', 0);
+  });
+
+  it('POWER1 alone (the light) changes nothing on the fan', async () => {
+    device.onTasmotaState({ POWER1: 'ON' });
+    expect(device.setCapabilityValueSpy).not.toHaveBeenCalled();
+  });
+
+  it('STATE without FanSpeed does nothing', async () => {
     device.onTasmotaState({ Uptime: '10:00:00' });
     expect(device.setCapabilityValueSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('TasmotaFanDevice upgrade: onoff moves from the light to the fan (#80)', () => {
+  it('drops the old "Light" title from onoff', async () => {
+    const device = await createMockDevice({ capabilitiesOptions: { onoff: { title: { en: 'Light' } } } });
+    expect(device.dut.device.getCapabilityOptions('onoff')).toEqual({});
+    expect(device.dut.device.errors).toEqual([]);
+  });
+
+  it('leaves devices without the old title alone', async () => {
+    const spy = vi.spyOn(Homey.Device.prototype, 'setCapabilityOptions');
+    try {
+      const device = await createMockDevice({ capabilitiesOptions: { onoff: { setOnDim: false } } });
+      expect(spy).not.toHaveBeenCalled();
+      expect(device.dut.device.getCapabilityOptions('onoff')).toEqual({ setOnDim: false });
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

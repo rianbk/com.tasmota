@@ -14,7 +14,7 @@ Control your Tasmota-flashed devices directly from Homey using MQTT. Devices are
 | **Switch/Relay** | socket | on/off; power and energy readings on devices with an energy monitor |
 | **Sensor** | sensor | temperature, humidity, pressure |
 | **Shutter/Blind** | blinds | position, direction, tilt |
-| **Fan** (iFan) | fan | light on/off, fan speed (Homey slider and Flow cards, plus a "Set fan speed to off/low/medium/high" action) |
+| **Fan** (iFan) | fan | fan on/off (on resumes the last speed), fan speed (Homey slider and Flow cards, plus a "Set fan speed to off/low/medium/high" action). The iFan's light pairs separately as a Light device. |
 
 Multi-relay devices (e.g., Sonoff Dual, 4CH) automatically create separate Homey devices per channel.
 

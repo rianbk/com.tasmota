@@ -6,7 +6,8 @@ export default class TasmotaLightDriver extends TasmotaDriverBase {
     if (!config.hasLight()) return null;
 
     return {
-      name: config.displayName,
+      // An iFan also pairs as a Fan device under the same name (#80)
+      name: config.isIfan ? `${config.displayName} Light` : config.displayName,
       data: { id: config.mac },
       capabilities: config.getLightCapabilities(),
       settings: {

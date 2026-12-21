@@ -40,7 +40,7 @@ const DRIVERS = [
     device: TasmotaLightDevice,
     actions: (caps: string[]) => [
       user({ onoff: true }),
-      user({ dim: 0.5 }),
+      ...(caps.includes('dim') ? [user({ dim: 0.5 })] : []),
       ...(caps.includes('light_temperature') ? [user({ light_temperature: 0.25 })] : []),
       ...(caps.includes('light_hue') ? [user({ light_hue: 0.5, light_saturation: 1 })] : []),
       user({ onoff: false }),
@@ -75,6 +75,8 @@ const DRIVERS = [
         label: 'Flow: Set fan speed to high',
         run: (_t: TestHomey, device: TasmotaDeviceBase) => (device as TasmotaFanDevice).setFanPreset('high'),
       },
+      user({ onoff: false }),
+      user({ onoff: true }),
     ],
   },
   {

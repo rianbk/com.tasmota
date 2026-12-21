@@ -11,11 +11,6 @@
     "measure_wifi_percent"
   ],
   "capabilitiesOptions": {
-    "onoff": {
-      "title": {
-        "en": "Light"
-      }
-    },
     "measure_signal_strength": {
       "title": {
         "en": "WiFi Signal"
