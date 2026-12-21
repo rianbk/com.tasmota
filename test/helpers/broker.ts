@@ -15,6 +15,8 @@ export interface TestBroker {
   published: AedesPublishPacket[];
   /** Resolve once the broker has registered subscriptions to all these filters */
   subscribed(...filters: string[]): Promise<void>;
+  /** Close, from the broker side, every client whose id starts with `prefix` (a lost connection) */
+  disconnect(prefix: string): void;
   close(): Promise<void>;
 }
 
@@ -47,6 +49,11 @@ export async function startBroker(): Promise<TestBroker> {
         await new Promise<void>((resolve) => {
           setImmediate(resolve);
         });
+      }
+    },
+    disconnect(prefix: string) {
+      for (const [id, client] of Object.entries(broker.clients)) {
+        if (id.startsWith(prefix)) client.close();
       }
     },
     async close() {

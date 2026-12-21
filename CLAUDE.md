@@ -16,12 +16,13 @@ npm test               # Run vitest test suite (tests live in test/, not alongsi
 npx vitest run test/TopicBuilder.test.ts   # One test file
 npx vitest run -t "sanitize"               # Tests matching a name
 npx vitest run test/integration           # Real-MQTT tests against an in-process Aedes broker
-npm run sim            # Simulated Tasmota devices on the broker in .env (Ctrl+C cleans up)
+npm run sim            # Simulated Tasmota devices from the fixtures, on the broker in .env (Ctrl+C cleans up)
+npm run sim -- --do "drop ifan03"   # Scenario for a running simulator (press, local, drop, reconnect, ip, firmware)
 npm run sim:clear      # Remove the simulator's retained messages
 npm run sim:watch      # Print MQTT commands/replies for the simulated devices
 ```
 
-`test/integration/` runs `MqttClient` and `DiscoveryManager` against a real broker (`test/helpers/broker.ts`: `startBroker()`, `connectDevice()` with a Tasmota-style last will, `dropConnection()` for an unclean drop, `broker.subscribed()` to wait for a subscription, `broker.published` to check QoS and retain). Prefer it over mocking `mqtt` for anything about message flow; it needs Node 22.19+.
+`test/integration/` runs `MqttClient` and `DiscoveryManager` against a real broker (`test/helpers/broker.ts`: `startBroker()`, `connectDevice()` with a Tasmota-style last will, `dropConnection()` for an unclean drop, `broker.subscribed()` to wait for a subscription, `broker.published` to check QoS and retain). Prefer it over mocking `mqtt` for anything about message flow; it needs Node 22.19+. Simulated devices for these tests and for `npm run sim` come from the fixtures: `test/helpers/simulated-tasmota.ts` (pure device model, payloads per the firmware source) and `test/helpers/simulated-connection.ts` (runs it over MQTT with a last will).
 
 Device and driver tests run the real `app.ts`, drivers and devices: `vitest.config.ts` aliases `homey` (only present in Homey's runtime) to `test/helpers/homey-stub.ts`. Use `test/helpers/homey.ts`: `createTestHomey()` starts the app with MQTT replaced by a recorder (`receive()`, `receiveFixture()`, `commands()`), `createDeviceUnderTest()` gives one initialised device. Don't copy device logic into tests. When the app uses a new SDK method, add it to the stub. `test/PairingSnapshots.test.ts` snapshots pairing, capabilities and commands for every fixture in `test/fixtures/tasmota/`: review a snapshot diff before updating it with `npx vitest run -u test/PairingSnapshots.test.ts`.
 

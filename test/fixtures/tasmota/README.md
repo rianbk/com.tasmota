@@ -1,6 +1,6 @@
 # Tasmota discovery fixtures
 
-What a device publishes at startup, for each Tasmota release we test against: the discovery `config` and `sensors` messages and the LWT, with the topic, retain flag and QoS for each. Used by `test/TasmotaFirmwareVersions.test.ts` and `test/integration/`. Load them with `test/helpers/fixtures.ts`.
+What a device publishes at startup, for each Tasmota release we test against: the discovery `config` and `sensors` messages and the LWT, with the topic, retain flag and QoS for each. Used by `test/TasmotaFirmwareVersions.test.ts`, `test/PairingSnapshots.test.ts`, `test/integration/` and the device simulator (`npm run sim`, `test/helpers/simulated-tasmota.ts`). Load them with `test/helpers/fixtures.ts`.
 
 Each file is derived from the firmware source at that release tag (the `source` field names the file). Tasmota publishes discovery retained, at QoS 0 unless the firmware is built with `USE_MQTT_QOS`.
 

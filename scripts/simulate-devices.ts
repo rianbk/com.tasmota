@@ -1,19 +1,45 @@
 /**
- * Simulates Tasmota devices by publishing realistic MQTT discovery and telemetry messages.
- * See docs/testing-on-homey.md for the end-to-end test process.
+ * Simulated Tasmota devices on a real MQTT broker, built from the test fixtures
+ * (test/fixtures/tasmota/<version>/<device>.json) so the simulator, the tests and
+ * the firmware agree. Device behaviour: test/helpers/simulated-tasmota.ts.
+ * See docs/testing-on-homey.md for the end-to-end process.
  *
  * Usage:
- *   npm run sim                 # publish discovery + telemetry until Ctrl+C, then clean up
- *   npm run sim:clear           # only remove this simulator's retained messages from the broker
- *   npm run sim:watch           # print commands sent to, and replies from, the simulated devices
- *   npx tsx scripts/simulate-devices.ts [--clear|--watch] [mqtt://user:pass@host:port]
+ *   npm run sim                                    # every fixture device, latest Tasmota version
+ *   npm run sim -- --version 9.1.0                 # every device as Tasmota 9.1.0
+ *   npm run sim -- --devices ifan03,plug-energy@9.1.0
+ *   npm run sim -- --do "press dual-relay 2"       # send a scenario to a running simulator
+ *   npm run sim -- --list                          # list fixture devices and their versions
+ *   npm run sim:clear                              # remove the simulator's retained messages
+ *   npm run sim:watch                              # print commands to and replies from the devices
+ *
+ * While it runs, type scenarios (or send them from another terminal with --do):
+ *   press <device> [button]          physical button press (toggles that output)
+ *   local <device> <Command> [arg]   a change made on the device itself, e.g. "local ifan03 FanSpeed +"
+ *   drop <device>                    unclean disconnect: the broker publishes the Offline last will
+ *   reconnect <device>               come back online
+ *   ip <device> <address>            republish retained discovery with a new IP
+ *   firmware <device> <version>      republish retained discovery with a new firmware version
+ *   list                             show the devices
+ * <device> is a fixture name (dual-relay), MQTT topic or friendly name.
  *
  * Broker URL: the argument, else MQTT_URL from the environment or .env, else mqtt://localhost:1883.
- * Credentials are never printed.
+ * Credentials are never printed. Ctrl+C removes the retained messages.
  */
-
-import { existsSync, readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { createInterface } from 'node:readline';
 import mqtt from 'mqtt';
+import { FIXTURE_VERSIONS, listFixtures, loadFixture } from '../test/helpers/fixtures.js';
+import SimulatedTasmota from '../test/helpers/simulated-tasmota.js';
+import SimulatedConnection from '../test/helpers/simulated-connection.js';
+
+const CONTROL_TOPIC = 'tasmota-sim/control';
+/** [mac, topic] of the devices the simulator had before it used fixtures; --clear still removes them */
+const LEGACY = [
+  ['AABB01010101', 'tasmota_kitchen_light'], ['AABB02020202', 'tasmota_plug'], ['AABB03030303', 'tasmota_dual'],
+  ['AABB04040404', 'tasmota_temp'], ['AABB05050505', 'tasmota_blind'], ['AABB06060606', 'tasmota_fan'],
+  ['AABB07070707', 'tasmota_so30'],
+];
 
 function loadDotEnv(): void {
   if (!existsSync('.env')) return;
@@ -25,330 +51,171 @@ function loadDotEnv(): void {
 
 loadDotEnv();
 const args = process.argv.slice(2);
-const clearOnly = args.includes('--clear');
-const watchOnly = args.includes('--watch');
-const brokerUrl = args.find((a) => !a.startsWith('--')) || process.env.MQTT_URL || 'mqtt://localhost:1883';
+const VALUE_OPTIONS = ['--version', '--devices', '--do', '--interval'];
+const option = (name: string): string | undefined => {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+const brokerUrl = args.find((a, i) => !a.startsWith('--') && !VALUE_OPTIONS.includes(args[i - 1]))
+  || process.env.MQTT_URL || 'mqtt://localhost:1883';
 const safeBrokerUrl = brokerUrl.replace(/(mqtts?:\/\/)[^@/]*@/, '$1***@');
 
-const devices = [
-  {
-    name: 'Kitchen Light',
-    mac: 'AABB01010101',
-    topic: 'tasmota_kitchen_light',
-    rl: [2, 0, 0, 0, 0, 0, 0, 0],
-    lt_st: 5, // RGBCW
-    state: () => ({
-      POWER: 'ON',
-      Dimmer: 80,
-      CT: 327,
-      HSBColor: '30,90,80',
-      Color: '1E1400005A',
-      Fade: 'ON',
-      Speed: 4,
-      Wifi: {
-        AP: 1, SSId: 'HomeNet', RSSI: 72, Signal: -64,
-      },
-    }),
-  },
-  {
-    name: 'Living Room Plug',
-    mac: 'AABB02020202',
-    topic: 'tasmota_plug',
-    rl: [1, 0, 0, 0, 0, 0, 0, 0],
-    lt_st: 0,
-    sensorDiscovery: {
-      sn: {
-        Time: '',
-        ENERGY: {
-          TotalStartTime: '', Total: 100, Yesterday: 0, Today: 0, Power: 0, Voltage: 230, Current: 0,
-        },
-      },
-      ver: 1,
-    },
-    state: () => ({
-      POWER: Math.random() > 0.5 ? 'ON' : 'OFF',
-      Wifi: {
-        AP: 1, SSId: 'HomeNet', RSSI: 85, Signal: -55,
-      },
-    }),
-    sensor: () => ({
-      ENERGY: {
-        Power: Math.round(40 + Math.random() * 20),
-        Total: +(100 + Math.random()).toFixed(3),
-        Voltage: Math.round(228 + Math.random() * 5),
-        Current: +(0.15 + Math.random() * 0.1).toFixed(2),
-      },
-    }),
-  },
-  {
-    name: 'Dual Switch',
-    mac: 'AABB03030303',
-    topic: 'tasmota_dual',
-    rl: [1, 1, 0, 0, 0, 0, 0, 0],
-    lt_st: 0,
-    fn: ['Dual Relay 1', 'Dual Relay 2'],
-    sensorDiscovery: { sn: { Time: '' }, ver: 1 }, // no energy monitor
-    state: () => ({
-      POWER1: 'ON',
-      POWER2: 'OFF',
-      Wifi: {
-        AP: 1, SSId: 'HomeNet', RSSI: 60, Signal: -70,
-      },
-    }),
-  },
-  {
-    // SetOption30: both relays exposed as on/off lights (#81)
-    name: 'Light Relays',
-    mac: 'AABB07070707',
-    topic: 'tasmota_so30',
-    rl: [1, 1, 0, 0, 0, 0, 0, 0],
-    lt_st: 0,
-    so: { 30: 1 },
-    fn: ['Hall Light', 'Stair Light'],
-    sensorDiscovery: { sn: { Time: '' }, ver: 1 },
-    state: () => ({
-      POWER1: 'OFF',
-      POWER2: 'OFF',
-      Wifi: {
-        AP: 1, SSId: 'HomeNet', RSSI: 70, Signal: -65,
-      },
-    }),
-  },
-  {
-    name: 'Temp Sensor',
-    mac: 'AABB04040404',
-    topic: 'tasmota_temp',
-    rl: [0, 0, 0, 0, 0, 0, 0, 0],
-    lt_st: 0,
-    sensorDiscovery: { sn: { Time: '', AM2301: { Temperature: '', Humidity: '' }, TempUnit: '' }, ver: 1 },
-    state: () => ({
-      Wifi: {
-        AP: 1, SSId: 'HomeNet', RSSI: 65, Signal: -67,
-      },
-    }),
-    sensor: () => ({
-      AM2301: {
-        Temperature: +(20 + Math.random() * 5).toFixed(1),
-        Humidity: +(40 + Math.random() * 20).toFixed(1),
-      },
-      TempUnit: 'C',
-    }),
-  },
-  {
-    name: 'Roller Blind',
-    mac: 'AABB05050505',
-    topic: 'tasmota_blind',
-    rl: [3, 3, 0, 0, 0, 0, 0, 0],
-    lt_st: 0,
-    sho: [0],
-    state: () => ({
-      Shutter1: {
-        Position: 75, Direction: 0, Target: 75, Tilt: 0,
-      },
-      Wifi: {
-        AP: 1, SSId: 'HomeNet', RSSI: 78, Signal: -62,
-      },
-    }),
-  },
-  {
-    name: 'Ceiling Fan',
-    mac: 'AABB06060606',
-    topic: 'tasmota_fan',
-    rl: [2, 0, 0, 0, 0, 0, 0, 0], // iFan: relay 1 is the light (rl 2 from Tasmota 9.1, xdrv_12)
-    lt_st: 0,
-    if: 1,
-    state: () => ({
-      POWER1: 'ON',
-      FanSpeed: 2,
-      Wifi: {
-        AP: 1, SSId: 'HomeNet', RSSI: 90, Signal: -50,
-      },
-    }),
-  },
-];
+/** Versions in release order (directory names sort as text, so 16 before 8) */
+const versionKey = (v: string) => v.split('.').map((n) => n.padStart(4, '0')).join('.');
+const VERSIONS = [...FIXTURE_VERSIONS].sort((a, b) => versionKey(a).localeCompare(versionKey(b)));
+const LATEST = VERSIONS[VERSIONS.length - 1];
 
-/** State changed by commands (Power, FanSpeed, Dimmer), layered over each device's base state. */
-const commanded = new Map<string, Record<string, unknown>>();
-
-function currentState(dev: typeof devices[0]): Record<string, unknown> {
-  return { ...dev.state(), ...commanded.get(dev.topic) };
+interface SimDevice {
+  fixture: string;
+  device: SimulatedTasmota;
 }
 
-function remember(dev: typeof devices[0], values: Record<string, unknown>): void {
-  commanded.set(dev.topic, { ...commanded.get(dev.topic), ...values });
+/** Fixture name → versions it exists for */
+function fixtureNames(): Map<string, string[]> {
+  const names = new Map<string, string[]>();
+  for (const { version, name } of listFixtures()) names.set(name, [...(names.get(name) ?? []), version]);
+  for (const versions of names.values()) versions.sort((a, b) => versionKey(a).localeCompare(versionKey(b)));
+  return names;
 }
 
-function makeDiscovery(dev: typeof devices[0]) {
-  return JSON.stringify({
-    dn: dev.name,
-    fn: (dev as any).fn ?? [dev.name],
-    t: dev.topic,
-    ft: '%prefix%/%topic%/',
-    tp: ['cmnd', 'stat', 'tele'],
-    mac: dev.mac,
-    ip: `192.168.1.${100 + devices.indexOf(dev)}`,
-    hn: dev.topic,
-    md: 'Simulated Device',
-    sw: '14.4.1',
-    rl: dev.rl,
-    lt_st: dev.lt_st,
-    if: (dev as any).if ?? 0,
-    so: (dev as any).so ?? {},
-    sho: (dev as any).sho,
-    ofln: 'Offline',
-    onln: 'Online',
-    state: ['OFF', 'ON', 'TOGGLE', 'HOLD'],
-    ver: 1,
+function selectDevices(): SimDevice[] {
+  const version = option('--version') ?? LATEST;
+  if (!VERSIONS.includes(version)) throw new Error(`No fixtures for Tasmota ${version}. Versions: ${VERSIONS.join(', ')}`);
+  const names = fixtureNames();
+  const wanted = option('--devices')?.split(',').map((d) => d.trim()).filter(Boolean)
+    ?? [...names.keys()].filter((n) => names.get(n)!.includes(version));
+  return wanted.map((entry) => {
+    const [fixture, v = version] = entry.split('@');
+    if (!names.get(fixture)?.includes(v)) throw new Error(`No fixture ${fixture} for Tasmota ${v}. Run with --list.`);
+    return { fixture, device: new SimulatedTasmota(loadFixture(v, fixture)) };
   });
 }
 
-console.log(`Connecting to ${safeBrokerUrl}...`);
-const client = mqtt.connect(brokerUrl);
-
-/** Remove every retained message this simulator publishes (discovery config + sensors, LWT). */
-function clearRetained(done: () => void): void {
-  const topics = devices.flatMap((dev) => [
-    `tasmota/discovery/${dev.mac}/config`,
-    `tasmota/discovery/${dev.mac}/sensors`,
-    `tele/${dev.topic}/LWT`,
-  ]);
-  Promise.all(topics.map((topic) => client.publishAsync(topic, '', { retain: true, qos: 1 })))
-    .catch((err) => console.error('Failed to clear retained messages:', err.message))
-    .finally(done);
+/** [mac, topic] of every device the simulator can run, plus the legacy ones */
+function allDeviceIds(): string[][] {
+  const ids = new Map<string, string>(LEGACY.map(([mac, topic]) => [mac, topic]));
+  for (const { version, name } of listFixtures()) {
+    const device = new SimulatedTasmota(loadFixture(version, name));
+    ids.set(device.mac, device.topic);
+  }
+  return [...ids];
 }
 
-function finish(): void {
-  client.end(false, {}, () => process.exit(0));
+async function clearRetained(): Promise<void> {
+  const client = await mqtt.connectAsync(brokerUrl);
+  const ids = allDeviceIds();
+  for (const [mac, topic] of ids) {
+    for (const t of [`tasmota/discovery/${mac}/config`, `tasmota/discovery/${mac}/sensors`, `tele/${topic}/LWT`]) {
+      await client.publishAsync(t, '', { retain: true, qos: 1 });
+    }
+  }
+  console.log(`Removed retained discovery, sensors and LWT for ${ids.length} simulated devices.`);
+  await client.endAsync();
 }
 
-let started = false;
+async function watch(): Promise<void> {
+  const client = await mqtt.connectAsync(brokerUrl);
+  const topics = allDeviceIds().flatMap(([, topic]) => [`cmnd/${topic}/#`, `stat/${topic}/#`, `tele/${topic}/LWT`]);
+  await client.subscribeAsync([...topics, CONTROL_TOPIC]);
+  client.on('message', (topic, payload) => console.log(`${new Date().toISOString()} ${topic} ${payload.toString().slice(0, 300)}`));
+  console.log('Watching simulated device topics (cmnd, stat, LWT) and scenarios. Ctrl+C to stop.');
+}
 
-client.on('connect', () => {
-  if (started) {
-    // mqtt.js reconnects by itself; listeners and telemetry are already running.
-    console.log('Reconnected to broker.');
-    return;
+async function sendScenario(line: string): Promise<void> {
+  const client = await mqtt.connectAsync(brokerUrl);
+  await client.publishAsync(CONTROL_TOPIC, line, { qos: 1 });
+  console.log(`Sent: ${line}`);
+  await client.endAsync();
+}
+
+async function run(): Promise<void> {
+  const selected = selectDevices();
+  const intervalSec = Number(option('--interval') ?? 10);
+  const sims = selected.map(({ fixture, device }) => ({
+    fixture,
+    conn: new SimulatedConnection(device, brokerUrl, {
+      telemetryMs: intervalSec * 1000, reconnectMs: 5000, log: (line) => console.log(line),
+    }),
+  }));
+  const find = (key: string) => sims.find(({ fixture, conn: { device } }) => [fixture, device.topic, device.name]
+    .some((k) => k.toLowerCase() === key.toLowerCase()))?.conn;
+
+  console.log(`Broker: ${safeBrokerUrl}\n`);
+  for (const { fixture, conn } of sims) {
+    await conn.start();
+    console.log(`  ✓ ${conn.device.name}: ${fixture}@${conn.device.version} (${conn.device.mac}, ${conn.device.topic})`);
   }
-  started = true;
-  if (watchOnly) {
-    const topics = devices.flatMap((dev) => [`cmnd/${dev.topic}/#`, `stat/${dev.topic}/#`, `tele/${dev.topic}/LWT`]);
-    client.subscribe(topics);
-    client.on('message', (topic, payload) => {
-      console.log(`${new Date().toISOString()} ${topic} ${payload.toString().slice(0, 300)}`);
-    });
-    console.log('Watching simulated device topics (cmnd, stat, LWT). Ctrl+C to stop.');
-    return;
-  }
-  if (clearOnly) {
-    console.log('Connected. Removing retained messages for 6 simulated devices...');
-    clearRetained(() => {
-      for (const dev of devices) console.log(`  ✓ ${dev.name} (${dev.mac})`);
-      finish();
-    });
-    return;
-  }
+  console.log(`\n${sims.length} devices online. Telemetry every ${intervalSec}s. Type "help" for scenarios, Ctrl+C to stop.\n`);
 
-  console.log(`Connected. Publishing discovery for ${devices.length} simulated devices...\n`);
-
-  // Publish discovery + LWT for each device
-  for (const dev of devices) {
-    const discoveryTopic = `tasmota/discovery/${dev.mac}/config`;
-    client.publish(discoveryTopic, makeDiscovery(dev), { retain: true });
-    console.log(`  ✓ ${dev.name} (${dev.mac}) — ${discoveryTopic}`);
-
-    // Publish sensors discovery if applicable
-    if ((dev as any).sensorDiscovery) {
-      const sensorsTopic = `tasmota/discovery/${dev.mac}/sensors`;
-      client.publish(sensorsTopic, JSON.stringify((dev as any).sensorDiscovery), { retain: true });
-      console.log('    + sensors discovery');
+  const scenario = async (line: string): Promise<void> => {
+    const [verb, target, ...rest] = line.trim().split(/\s+/);
+    if (!verb) return;
+    if (verb === 'help') {
+      console.log('press <device> [button] | local <device> <Command> [arg] | drop <device> | reconnect <device>'
+        + ' | ip <device> <address> | firmware <device> <version> | list');
+      return;
     }
-
-    // LWT online
-    const lwtTopic = `tele/${dev.topic}/LWT`;
-    client.publish(lwtTopic, 'Online', { retain: true });
-  }
-
-  console.log('\nPublishing telemetry every 10s. Ctrl+C to stop.\n');
-
-  // Listen for commands and log them
-  client.subscribe('cmnd/#');
-  client.on('message', (topic, payload) => {
-    if (topic.startsWith('cmnd/')) {
-      const msg = payload.toString();
-      console.log(`  ← CMD: ${topic} = ${msg}`);
-
-      // Respond to commands with RESULT
-      for (const dev of devices) {
-        if (topic.startsWith(`cmnd/${dev.topic}/`)) {
-          const command = topic.split('/').pop()!;
-          const resultTopic = `stat/${dev.topic}/RESULT`;
-
-          if (command === 'STATE') {
-            client.publish(`stat/${dev.topic}/STATE`, JSON.stringify(currentState(dev)));
-          } else if (command === 'Power' || command.startsWith('Power')) {
-            const key = command.toUpperCase();
-            const previous = currentState(dev)[key] ?? currentState(dev)['POWER'];
-            const toggled = previous === 'ON' ? 'OFF' : 'ON';
-            const value = msg.toUpperCase() === 'TOGGLE' ? toggled : msg.toUpperCase();
-            remember(dev, { [key]: value });
-            client.publish(resultTopic, JSON.stringify({ [key]: value }));
-          } else if (command === 'PowerOnState') {
-            client.publish(resultTopic, JSON.stringify({ PowerOnState: parseInt(msg, 10) || 3 }));
-          } else if (command === 'FanSpeed') {
-            const speed = Math.min(3, Math.max(0, parseInt(msg, 10) || 0));
-            remember(dev, { FanSpeed: speed });
-            client.publish(resultTopic, JSON.stringify({ FanSpeed: speed }));
-          } else if (command === 'ShutterPosition') {
-            const pos = parseInt(msg, 10) || 0;
-            client.publish(resultTopic, JSON.stringify({
-              Shutter1: {
-                Position: pos, Direction: 0, Target: pos, Tilt: 0,
-              },
-            }));
-          } else if (command === 'Dimmer') {
-            const dimmer = Math.min(100, Math.max(0, parseInt(msg, 10) || 0));
-            remember(dev, { Dimmer: dimmer });
-            client.publish(resultTopic, JSON.stringify({ Dimmer: dimmer }));
-          } else if (command === 'CT' || command === 'HSBColor') {
-            client.publish(resultTopic, JSON.stringify({ [command]: msg }));
-          }
-        }
+    if (verb === 'list') {
+      for (const { fixture, conn } of sims) {
+        console.log(`  ${fixture}@${conn.device.version} ${conn.device.name} (${conn.device.topic}) ${conn.connected ? 'online' : 'offline'}`);
       }
+      return;
     }
-  });
-
-  // Periodic telemetry
-  const interval = setInterval(() => {
-    for (const dev of devices) {
-      // STATE telemetry
-      client.publish(`tele/${dev.topic}/STATE`, JSON.stringify(currentState(dev)));
-
-      // SENSOR telemetry
-      if ((dev as any).sensor) {
-        client.publish(`tele/${dev.topic}/SENSOR`, JSON.stringify((dev as any).sensor()));
-      }
+    const conn = target ? find(target) : undefined;
+    if (!conn) {
+      console.log(`Unknown device "${target ?? ''}". Try "list".`);
+      return;
     }
-  }, 10_000);
+    console.log(`Scenario: ${line.trim()}`);
+    switch (verb) {
+      case 'press': await conn.publish(conn.device.pressButton(Number(rest[0] ?? 1))); break;
+      case 'local': await conn.publish(conn.device.command(rest[0] ?? '', rest.slice(1).join(' '))); break;
+      case 'drop': conn.drop(); break;
+      case 'reconnect': if (!conn.connected) await conn.start(); break;
+      case 'ip': await conn.publish([conn.device.updateDiscovery({ ip: rest[0] })]); break;
+      case 'firmware': await conn.publish([conn.device.updateDiscovery({ sw: rest[0] })]); break;
+      default: console.log(`Unknown scenario "${verb}". Type "help".`);
+    }
+  };
+  const runScenario = (line: string) => {
+    scenario(line).catch((err) => console.error(`Scenario failed: ${err.message}`));
+  };
+
+  const control = await mqtt.connectAsync(brokerUrl);
+  await control.subscribeAsync(CONTROL_TOPIC);
+  control.on('message', (_topic, payload) => runScenario(payload.toString()));
+  if (process.stdin.isTTY) createInterface({ input: process.stdin }).on('line', runScenario);
 
   let stopping = false;
-  const stop = () => {
+  const stop = async () => {
     if (stopping) return;
     stopping = true;
-    clearInterval(interval);
-    console.log('\n\nCleaning up: removing discovery, sensors and LWT retained messages...');
-    clearRetained(finish);
+    console.log('\nCleaning up: removing discovery, sensors and LWT retained messages...');
+    for (const { conn } of sims) await conn.stop(true);
+    await control.endAsync();
+    process.exit(0);
   };
-  process.on('SIGINT', stop);
-  process.on('SIGTERM', stop);
-});
+  process.on('SIGINT', () => {
+    stop().catch(() => process.exit(1));
+  });
+  process.on('SIGTERM', () => {
+    stop().catch(() => process.exit(1));
+  });
+}
 
-client.on('error', (err) => {
-  console.error('MQTT error:', err.message);
-  // Before the first connection (wrong URL, bad credentials) give up; after it,
-  // mqtt.js keeps reconnecting, so a network blip doesn't strand retained messages.
-  if (!started) process.exit(1);
-});
+async function main(): Promise<void> {
+  if (args.includes('--list')) {
+    for (const [name, versions] of fixtureNames()) console.log(`  ${name}: ${versions.join(', ')}`);
+    return;
+  }
+  const doLine = option('--do');
+  if (doLine) await sendScenario(doLine);
+  else if (args.includes('--clear')) await clearRetained();
+  else if (args.includes('--watch')) await watch();
+  else await run();
+}
 
-client.on('offline', () => {
-  if (started) console.log('Broker connection lost, reconnecting...');
+main().catch((err) => {
+  console.error(`Error: ${err.message}`);
+  process.exit(1);
 });
