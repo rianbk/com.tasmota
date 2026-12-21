@@ -1,14 +1,32 @@
 /**
  * Simulates Tasmota devices by publishing realistic MQTT discovery and telemetry messages.
- * Usage: npx tsx scripts/simulate-devices.ts [mqtt://host:port]
+ * See docs/testing-on-homey.md for the end-to-end test process.
  *
- * Publishes discovery payloads for 6 device types, then sends periodic telemetry.
- * Ctrl+C to stop.
+ * Usage:
+ *   npm run sim                 # publish discovery + telemetry until Ctrl+C, then clean up
+ *   npm run sim:clear           # only remove this simulator's retained messages from the broker
+ *   npx tsx scripts/simulate-devices.ts [--clear] [mqtt://user:pass@host:port]
+ *
+ * Broker URL: the argument, else MQTT_URL from the environment or .env, else mqtt://localhost:1883.
+ * Credentials are never printed.
  */
 
+import { existsSync, readFileSync } from 'fs';
 import mqtt from 'mqtt';
 
-const brokerUrl = process.argv[2] || 'mqtt://localhost:1883';
+function loadDotEnv(): void {
+  if (!existsSync('.env')) return;
+  for (const line of readFileSync('.env', 'utf8').split('\n')) {
+    const m = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*?)\s*$/);
+    if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
+  }
+}
+
+loadDotEnv();
+const args = process.argv.slice(2);
+const clearOnly = args.includes('--clear');
+const brokerUrl = args.find((a) => !a.startsWith('--')) || process.env.MQTT_URL || 'mqtt://localhost:1883';
+const safeBrokerUrl = brokerUrl.replace(/(mqtts?:\/\/)[^@/]*@/, '$1***@');
 
 const devices = [
   {
@@ -153,10 +171,39 @@ function makeDiscovery(dev: typeof devices[0]) {
   });
 }
 
-console.log(`Connecting to ${brokerUrl}...`);
+console.log(`Connecting to ${safeBrokerUrl}...`);
 const client = mqtt.connect(brokerUrl);
 
+/** Remove every retained message this simulator publishes (discovery config + sensors, LWT). */
+function clearRetained(done: () => void): void {
+  const topics = devices.flatMap((dev) => [
+    `tasmota/discovery/${dev.mac}/config`,
+    `tasmota/discovery/${dev.mac}/sensors`,
+    `tele/${dev.topic}/LWT`,
+  ]);
+  let pending = topics.length;
+  for (const topic of topics) {
+    client.publish(topic, '', { retain: true, qos: 1 }, () => {
+      pending -= 1;
+      if (pending === 0) done();
+    });
+  }
+}
+
+function finish(): void {
+  client.end(false, {}, () => process.exit(0));
+}
+
 client.on('connect', () => {
+  if (clearOnly) {
+    console.log('Connected. Removing retained messages for 6 simulated devices...');
+    clearRetained(() => {
+      for (const dev of devices) console.log(`  ✓ ${dev.name} (${dev.mac})`);
+      finish();
+    });
+    return;
+  }
+
   console.log('Connected. Publishing discovery for 6 simulated devices...\n');
 
   // Publish discovery + LWT for each device
@@ -228,18 +275,16 @@ client.on('connect', () => {
     }
   }, 10_000);
 
-  process.on('SIGINT', () => {
-    console.log('\n\nCleaning up — sending offline LWT and removing discovery...');
-    for (const dev of devices) {
-      client.publish(`tele/${dev.topic}/LWT`, 'Offline', { retain: true });
-      client.publish(`tasmota/discovery/${dev.mac}/config`, '', { retain: true });
-    }
+  let stopping = false;
+  const stop = () => {
+    if (stopping) return;
+    stopping = true;
     clearInterval(interval);
-    setTimeout(() => {
-      client.end();
-      process.exit(0);
-    }, 500);
-  });
+    console.log('\n\nCleaning up: removing discovery, sensors and LWT retained messages...');
+    clearRetained(finish);
+  };
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
 });
 
 client.on('error', (err) => {
