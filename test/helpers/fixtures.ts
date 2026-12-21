@@ -23,7 +23,10 @@ export interface TasmotaFixture {
 
 const ROOT = join(__dirname, '..', 'fixtures', 'tasmota');
 
-export const FIXTURE_VERSIONS = readdirSync(ROOT).sort();
+export const FIXTURE_VERSIONS = readdirSync(ROOT, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name)
+  .sort();
 
 export function loadFixture(version: string, name: string): TasmotaFixture {
   return JSON.parse(readFileSync(join(ROOT, version, `${name}.json`), 'utf-8')) as TasmotaFixture;
