@@ -1,0 +1,18 @@
+# Kept in git, left out of the published app. Same syntax as .gitignore.
+
+# Development and tests
+test/
+scripts/
+docs/
+vitest.config.ts
+tsconfig.eslint.json
+
+# Repository docs (the App Store uses README.txt)
+README.md
+CLAUDE.md
+CODE_OF_CONDUCT.md
+CONTRIBUTING.md
+SECURITY.md
+
+# Design sources (store images are in assets/)
+art/
