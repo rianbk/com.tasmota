@@ -9,3 +9,4 @@ coverage/
 art/
 scripts/*
 !scripts/simulate-devices.ts
+!scripts/gen-fixtures.py
