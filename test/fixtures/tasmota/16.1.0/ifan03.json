@@ -14,7 +14,11 @@
           "Ceiling Fan",
           "Tasmota2",
           "Tasmota3",
-          "Tasmota4"
+          "Tasmota4",
+          null,
+          null,
+          null,
+          null
         ],
         "hn": "tasmota-A1B2C7-5767",
         "mac": "DC4F22A1B2C7",
@@ -187,7 +191,7 @@
           "114": 0,
           "117": 0
         },
-        "lk": 1,
+        "lk": 0,
         "lt_st": 0,
         "bat": 0,
         "dslp": 0,

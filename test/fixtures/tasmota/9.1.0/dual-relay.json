@@ -12,7 +12,13 @@
         "dn": "Porch",
         "fn": [
           "Porch",
-          "Garden"
+          "Garden",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ],
         "hn": "tasmota-A1B2C4-5764",
         "mac": "DC4F22A1B2C4",

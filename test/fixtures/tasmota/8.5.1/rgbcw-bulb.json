@@ -11,7 +11,14 @@
         "ip": "192.0.2.207",
         "dn": "Lounge Lamp",
         "fn": [
-          "Lounge Lamp"
+          "Lounge Lamp",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ],
         "hn": "tasmota-A1B2C5-5765",
         "mac": "DC4F22A1B2C5",

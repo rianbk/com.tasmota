@@ -11,7 +11,14 @@
         "ip": "192.0.2.10",
         "dn": "Bedroom Climate",
         "fn": [
-          "Bedroom Climate"
+          "Bedroom Climate",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ],
         "hn": "tasmota-A1B2C8-5768",
         "mac": "DC4F22A1B2C8",
@@ -184,7 +191,7 @@
           "114": 0,
           "117": 0
         },
-        "lk": 1,
+        "lk": 0,
         "lt_st": 0,
         "bat": 0,
         "dslp": 0,

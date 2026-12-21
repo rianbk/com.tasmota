@@ -11,7 +11,14 @@
         "ip": "192.0.2.205",
         "dn": "Desk Plug",
         "fn": [
-          "Desk Plug"
+          "Desk Plug",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ],
         "hn": "tasmota-A1B2C3-5763",
         "mac": "DC4F22A1B2C3",

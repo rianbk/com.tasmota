@@ -10,6 +10,8 @@ Each file is derived from the firmware source at that release tag (the `source` 
 | 9.1.0 | `tasmota/xdrv_12_home_assistant.ino` (`HassDiscoveryRelays`) | `rl` is 1 relay, 2 light, 3 shutter. iFan: relay 1 is the light (2), relays 2 to 4 are 0, and `if` is 1. Adds `ty`, `if`, `swn` and `so` `4`, `82`, `114`. |
 | 16.1.0 | `tasmota/tasmota_xdrv_driver/xdrv_12_discovery.ino` | Same `rl` rules. Arrays (`rl`, `swc`, `swn`, `btn`) are 32 long. Adds `cam`, `bat`, `dslp`, `sho`, `sht` and `so` `117`. |
 
+`fn` always has 8 entries (`MAX_FRIENDLYNAMES`): names up to the number of outputs (at least one), then `null`. The 9.1.0 and 16.1.0 fixtures have every field hatasmota (the library behind Home Assistant's Tasmota integration) requires; 8.5.1 lacks `ty` and `so` `82`, so Home Assistant rejects it too.
+
 8.5.0 and earlier have no native discovery. There was no 9.0 release: 9.1.0 followed 8.5.1.
 
 The `sensors` payloads are representative `tele/SENSOR` content (the discovery message reuses it), not exact captures.

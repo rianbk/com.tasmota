@@ -12,7 +12,13 @@
         "dn": "Blind",
         "fn": [
           "Blind",
-          "Blind 2"
+          "Blind 2",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ],
         "hn": "tasmota-A1B2C6-5766",
         "mac": "DC4F22A1B2C6",
