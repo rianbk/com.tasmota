@@ -1,0 +1,732 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Tasmota 8.5.1 dual-relay > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C4_relay1",
+      "name": "Porch",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C4_relay2",
+      "name": "Garden",
+      "settings": {
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 8.5.1 ifan03 > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C7_relay1",
+      "name": "Ceiling Fan",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C7_relay2",
+      "name": "Tasmota2",
+      "settings": {
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power3 ON",
+        "{"onoff":false} → Power3 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C7_relay3",
+      "name": "Tasmota3",
+      "settings": {
+        "relay_index": 3,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power4 ON",
+        "{"onoff":false} → Power4 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C7_relay4",
+      "name": "Tasmota4",
+      "settings": {
+        "relay_index": 4,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 8.5.1 plug-energy > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_power",
+        "meter_power",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C3",
+      "name": "Desk Plug",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "measure_power": 42,
+        "meter_power": 12.345,
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 8.5.1 rgbcw-bulb > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C5",
+      "name": "Lounge Lamp",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 8.5.1 sensor-bme280 > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C8",
+      "name": "Bedroom Climate",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 8.5.1 shutter > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C6_relay1",
+      "name": "Blind",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C6_relay2",
+      "name": "Blind 2",
+      "settings": {
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 9.1.0 dual-relay > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C4_relay1",
+      "name": "Porch",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C4_relay2",
+      "name": "Garden",
+      "settings": {
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 9.1.0 ifan03 > pairing and commands 1`] = `
+{
+  "fan": [
+    {
+      "capabilities": [
+        "onoff",
+        "fan_speed",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power1 ON",
+        "{"fan_speed":0.67} → FanSpeed 2",
+        "Flow: Set fan speed to high → FanSpeed 3",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C7",
+      "name": "Ceiling Fan",
+      "settings": {},
+      "valuesAfterSensors": {
+        "fan_speed": 1,
+        "onoff": true,
+      },
+    },
+  ],
+  "light": [
+    {
+      "capabilities": [
+        "onoff",
+        "dim",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"dim":0.5} → Dimmer 50",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C7",
+      "name": "Ceiling Fan",
+      "settings": {
+        "ct_max": 500,
+        "ct_min": 153,
+      },
+      "valuesAfterSensors": {
+        "dim": 0.5,
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 9.1.0 plug-energy > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_power",
+        "meter_power",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C3",
+      "name": "Desk Plug",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "measure_power": 42,
+        "meter_power": 12.345,
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 9.1.0 rgbcw-bulb > pairing and commands 1`] = `
+{
+  "light": [
+    {
+      "capabilities": [
+        "onoff",
+        "dim",
+        "light_temperature",
+        "light_hue",
+        "light_saturation",
+        "light_mode",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"dim":0.5} → Dimmer 50",
+        "{"light_temperature":0.25} → CT 240",
+        "{"light_hue":0.5,"light_saturation":1} → HSBColor 180,100,50",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C5",
+      "name": "Lounge Lamp",
+      "settings": {
+        "ct_max": 500,
+        "ct_min": 153,
+      },
+      "valuesAfterSensors": {
+        "dim": 0.5,
+        "light_hue": 0.5,
+        "light_saturation": 1,
+        "light_temperature": 0.25,
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 9.1.0 sensor-bme280 > pairing and commands 1`] = `
+{
+  "sensor": [
+    {
+      "capabilities": [
+        "measure_temperature",
+        "measure_humidity",
+        "measure_pressure",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [],
+      "errors": [],
+      "id": "DC4F22A1B2C8",
+      "name": "Bedroom Climate",
+      "settings": {
+        "sensor_keys": [
+          "BME280",
+        ],
+      },
+      "valuesAfterSensors": {
+        "measure_humidity": 45.2,
+        "measure_pressure": 1013.2,
+        "measure_temperature": 21.5,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 9.1.0 shutter > pairing and commands 1`] = `
+{
+  "shutter": [
+    {
+      "capabilities": [
+        "windowcoverings_set",
+        "windowcoverings_state",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"windowcoverings_set":0.4} → ShutterPosition 40",
+        "{"windowcoverings_state":"up"} → ShutterOpen",
+        "{"windowcoverings_state":"down"} → ShutterClose",
+        "{"windowcoverings_state":"idle"} → ShutterStop",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C6",
+      "name": "Blind",
+      "settings": {},
+      "valuesAfterSensors": {
+        "windowcoverings_set": 0.4,
+        "windowcoverings_state": "idle",
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 16.1.0 dual-relay > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C4_relay1",
+      "name": "Porch",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C4_relay2",
+      "name": "Garden",
+      "settings": {
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 16.1.0 ifan03 > pairing and commands 1`] = `
+{
+  "fan": [
+    {
+      "capabilities": [
+        "onoff",
+        "fan_speed",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power1 ON",
+        "{"fan_speed":0.67} → FanSpeed 2",
+        "Flow: Set fan speed to high → FanSpeed 3",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C7",
+      "name": "Ceiling Fan",
+      "settings": {},
+      "valuesAfterSensors": {
+        "fan_speed": 1,
+        "onoff": true,
+      },
+    },
+  ],
+  "light": [
+    {
+      "capabilities": [
+        "onoff",
+        "dim",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"dim":0.5} → Dimmer 50",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C7",
+      "name": "Ceiling Fan",
+      "settings": {
+        "ct_max": 500,
+        "ct_min": 153,
+      },
+      "valuesAfterSensors": {
+        "dim": 0.5,
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 16.1.0 plug-energy > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_power",
+        "meter_power",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C3",
+      "name": "Desk Plug",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "measure_power": 42,
+        "meter_power": 12.345,
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 16.1.0 rgbcw-bulb > pairing and commands 1`] = `
+{
+  "light": [
+    {
+      "capabilities": [
+        "onoff",
+        "dim",
+        "light_temperature",
+        "light_hue",
+        "light_saturation",
+        "light_mode",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"dim":0.5} → Dimmer 50",
+        "{"light_temperature":0.25} → CT 240",
+        "{"light_hue":0.5,"light_saturation":1} → HSBColor 180,100,50",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C5",
+      "name": "Lounge Lamp",
+      "settings": {
+        "ct_max": 500,
+        "ct_min": 153,
+      },
+      "valuesAfterSensors": {
+        "dim": 0.5,
+        "light_hue": 0.5,
+        "light_saturation": 1,
+        "light_temperature": 0.25,
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 16.1.0 sensor-bme280 > pairing and commands 1`] = `
+{
+  "sensor": [
+    {
+      "capabilities": [
+        "measure_temperature",
+        "measure_humidity",
+        "measure_pressure",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [],
+      "errors": [],
+      "id": "DC4F22A1B2C8",
+      "name": "Bedroom Climate",
+      "settings": {
+        "sensor_keys": [
+          "BME280",
+        ],
+      },
+      "valuesAfterSensors": {
+        "measure_humidity": 45.2,
+        "measure_pressure": 1013.2,
+        "measure_temperature": 21.5,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 16.1.0 shutter > pairing and commands 1`] = `
+{
+  "shutter": [
+    {
+      "capabilities": [
+        "windowcoverings_set",
+        "windowcoverings_state",
+        "windowcoverings_tilt_set",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"windowcoverings_set":0.4} → ShutterPosition 40",
+        "{"windowcoverings_state":"up"} → ShutterOpen",
+        "{"windowcoverings_state":"down"} → ShutterClose",
+        "{"windowcoverings_state":"idle"} → ShutterStop",
+        "{"windowcoverings_tilt_set":0.5} → ShutterTilt 50",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C6",
+      "name": "Blind",
+      "settings": {},
+      "valuesAfterSensors": {
+        "windowcoverings_set": 0.4,
+        "windowcoverings_state": "idle",
+        "windowcoverings_tilt_set": 0.5,
+      },
+    },
+  ],
+}
+`;

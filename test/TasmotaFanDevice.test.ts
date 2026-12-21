@@ -1,13 +1,17 @@
 import {
-  describe, it, expect, vi, beforeEach, type Mock,
+  describe, it, expect, vi, beforeEach,
 } from 'vitest';
+import Homey from 'homey';
+import TasmotaFanDriver from '../drivers/tasmota_fan/driver.js';
+import TasmotaFanDevice from '../drivers/tasmota_fan/device.js';
+import { createDeviceUnderTest } from './helpers/homey.js';
 import {
   FAN_PRESETS, fanSpeedToLevel, legacyFanSpeedToNumber, levelToFanSpeed,
 } from '../lib/FanSpeed.js';
 
 /**
  * Tests for TasmotaFanDevice logic. The speed mapping is the real lib/FanSpeed;
- * the device wiring below mirrors drivers/tasmota_fan/device.ts.
+ * the device tests run the real drivers/tasmota_fan/device.ts on the test harness.
  */
 
 describe('FanSpeed mapping (#55)', () => {
@@ -51,48 +55,32 @@ describe('FanSpeed mapping (#55)', () => {
   });
 });
 
-interface MockDevice {
-  commands: Array<{ command: string; payload: string }>;
-  setCapabilityValueSpy: Mock;
-  onoffListener: (value: boolean) => Promise<void>;
-  fanSpeedListener: (value: number) => Promise<void>;
-  setFanPreset: (preset: string) => Promise<void>;
-  onTasmotaState: (data: Record<string, unknown>) => void;
-}
-
-function createMockDevice(): MockDevice {
-  const commands: Array<{ command: string; payload: string }> = [];
-  const setCapabilityValueSpy = vi.fn();
-
-  function sendCommand(command: string, payload: string): void {
-    commands.push({ command, payload });
-  }
-
+/** The real TasmotaFanDevice on the test harness, with a spy for capability writes */
+async function createMockDevice(opts?: { capabilityValues?: Record<string, unknown> }) {
+  const dut = await createDeviceUnderTest(TasmotaFanDriver, TasmotaFanDevice, {
+    capabilities: ['onoff', 'fan_speed', 'measure_signal_strength', 'measure_wifi_percent'],
+    capabilityValues: opts?.capabilityValues,
+  });
   return {
-    commands,
-    setCapabilityValueSpy,
-    onoffListener: async (value) => sendCommand('Power1', value ? 'ON' : 'OFF'),
-    fanSpeedListener: async (value) => sendCommand('FanSpeed', String(fanSpeedToLevel(value))),
-    setFanPreset: async (preset) => {
-      const level = FAN_PRESETS[preset];
-      if (level === undefined) throw new Error(`Unknown fan speed: ${preset}`);
-      sendCommand('FanSpeed', String(level));
-      setCapabilityValueSpy('fan_speed', levelToFanSpeed(level));
+    dut,
+    get commands() {
+      return dut.commands;
     },
-    onTasmotaState: (data) => {
-      const power = data['POWER1'] as string | undefined;
-      if (power != null) setCapabilityValueSpy('onoff', power === 'ON');
-      const fanSpeed = data['FanSpeed'] as number | undefined;
-      if (typeof fanSpeed === 'number') setCapabilityValueSpy('fan_speed', levelToFanSpeed(fanSpeed));
-    },
+    onoffListener: dut.listener('onoff'),
+    fanSpeedListener: dut.listener('fan_speed'),
+    setFanPreset: (preset: string) => dut.device.setFanPreset(preset),
+    onTasmotaState: dut.state,
+    setCapabilityValueSpy: vi.spyOn(dut.device, 'setCapabilityValue'),
   };
 }
+
+type MockDevice = Awaited<ReturnType<typeof createMockDevice>>;
 
 describe('TasmotaFanDevice capability listeners', () => {
   let device: MockDevice;
 
-  beforeEach(() => {
-    device = createMockDevice();
+  beforeEach(async () => {
+    device = await createMockDevice();
   });
 
   it('onoff true sends Power1 ON', async () => {
@@ -125,36 +113,79 @@ describe('TasmotaFanDevice capability listeners', () => {
 describe('TasmotaFanDevice state sync', () => {
   let device: MockDevice;
 
-  beforeEach(() => {
-    device = createMockDevice();
+  beforeEach(async () => {
+    device = await createMockDevice();
   });
 
-  it('STATE with POWER1 ON and FanSpeed 2', () => {
+  it('STATE with POWER1 ON and FanSpeed 2', async () => {
     device.onTasmotaState({ POWER1: 'ON', FanSpeed: 2 });
     expect(device.setCapabilityValueSpy).toHaveBeenCalledWith('onoff', true);
     expect(device.setCapabilityValueSpy).toHaveBeenCalledWith('fan_speed', 0.67);
   });
 
-  it('STATE with POWER1 OFF and FanSpeed 0', () => {
+  it('STATE with POWER1 OFF and FanSpeed 0', async () => {
     device.onTasmotaState({ POWER1: 'OFF', FanSpeed: 0 });
     expect(device.setCapabilityValueSpy).toHaveBeenCalledWith('onoff', false);
     expect(device.setCapabilityValueSpy).toHaveBeenCalledWith('fan_speed', 0);
   });
 
-  it('STATE with only FanSpeed 3', () => {
+  it('STATE with only FanSpeed 3', async () => {
     device.onTasmotaState({ FanSpeed: 3 });
     expect(device.setCapabilityValueSpy).toHaveBeenCalledWith('fan_speed', 1);
     expect(device.setCapabilityValueSpy).not.toHaveBeenCalledWith('onoff', expect.anything());
   });
 
-  it('STATE with only POWER1', () => {
+  it('STATE with only POWER1', async () => {
     device.onTasmotaState({ POWER1: 'ON' });
     expect(device.setCapabilityValueSpy).toHaveBeenCalledWith('onoff', true);
     expect(device.setCapabilityValueSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('STATE without POWER1 or FanSpeed does nothing', () => {
+  it('STATE without POWER1 or FanSpeed does nothing', async () => {
     device.onTasmotaState({ Uptime: '10:00:00' });
     expect(device.setCapabilityValueSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('TasmotaFanDevice upgrade from the custom enum fan_speed (#55)', () => {
+  it('converts a legacy enum value to the system capability number on init', async () => {
+    const device = await createMockDevice({ capabilityValues: { fan_speed: 'medium' } });
+    expect(device.dut.device.getCapabilityValue('fan_speed')).toBe(0.67);
+    expect(device.dut.device.errors).toEqual([]);
+  });
+
+  it('handles STATE after the migration without capability errors', async () => {
+    const device = await createMockDevice({ capabilityValues: { fan_speed: 'high' } });
+    device.onTasmotaState({ POWER1: 'ON', FanSpeed: 1 });
+    await Promise.resolve();
+    expect(device.dut.device.getCapabilityValue('fan_speed')).toBe(0.33);
+    expect(device.dut.device.errors).toEqual([]);
+  });
+
+  it('leaves a numeric fan_speed alone', async () => {
+    const device = await createMockDevice({ capabilityValues: { fan_speed: 0.33 } });
+    expect(device.dut.device.getCapabilityValue('fan_speed')).toBe(0.33);
+    expect(device.dut.device.logs.flat().join(' ')).not.toContain('Migrating');
+  });
+
+  it('a STATE arriving mid-migration does not hit the removed capability (#68)', async () => {
+    // Deliver a STATE while fan_speed is removed, as happened upgrading from v1.1.0
+    const original = Homey.Device.prototype.removeCapability;
+    const spy = vi.spyOn(TasmotaFanDevice.prototype, 'removeCapability').mockImplementation(async function removeAndReceive(
+      this: TasmotaFanDevice,
+      cap: string,
+    ) {
+      await original.call(this, cap);
+      (this.homey.app as unknown as { mqttClient: NodeJS.EventEmitter }).mqttClient
+        .emit('message', 'stat/tasmota_test/RESULT', JSON.stringify({ FanSpeed: 2 }));
+    });
+    try {
+      const device = await createMockDevice({ capabilityValues: { fan_speed: 'high' } });
+      await Promise.resolve();
+      expect(device.dut.device.errors).toEqual([]);
+      expect(device.dut.device.getCapabilityValue('fan_speed')).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
