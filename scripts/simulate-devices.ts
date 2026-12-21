@@ -248,7 +248,7 @@ client.on('connect', () => {
     return;
   }
 
-  console.log('Connected. Publishing discovery for 6 simulated devices...\n');
+  console.log(`Connected. Publishing discovery for ${devices.length} simulated devices...\n`);
 
   // Publish discovery + LWT for each device
   for (const dev of devices) {
