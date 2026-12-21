@@ -16,7 +16,7 @@ Control your Tasmota-flashed devices directly from Homey using MQTT. Devices are
 | **Shutter/Blind** | blinds | position, direction, tilt |
 | **Fan** (iFan) | fan | fan on/off (on resumes the last speed), fan speed (Homey slider and Flow cards, plus a "Set fan speed to off/low/medium/high" action). The iFan's light pairs separately as a Light device. |
 
-Multi-relay devices (e.g., Sonoff Dual, 4CH) automatically create separate Homey devices per channel. With `SetOption30 1` (relays shown as lights), each relay pairs as its own on/off light.
+Multi-relay devices (e.g., Sonoff Dual, 4CH) automatically create separate Homey devices per channel. With `SetOption30 1` (relays shown as lights), each relay pairs as its own on/off light. On a device with relays and a dimmable light, the light pairs as its own Light device on its own output.
 
 ## Requirements
 
@@ -79,7 +79,7 @@ npm run sim -- --version 9.1.0                 # as an older Tasmota release
 npx tsx scripts/simulate-devices.ts mqtt://user:pass@broker:1883
 ```
 
-This runs 7 simulated devices (switch with energy monitor, dual relay, RGBCW light, shutter, iFan, sensor, SetOption30 dual relay) built from the same Tasmota discovery fixtures as the tests, for any supported Tasmota version. It answers commands, can play device-side events (button presses, going offline, firmware or IP changes), and removes its retained messages on exit. See [docs/testing-on-homey.md](docs/testing-on-homey.md) for the full end-to-end process on a real Homey.
+This runs 9 simulated devices (switch with energy monitor, dual relay, RGBCW light, shutter, iFan, sensor, SetOption30 dual relay, and a relay plus dimmer with and without SetOption30) built from the same Tasmota discovery fixtures as the tests, for any supported Tasmota version. It answers commands, can play device-side events (button presses, going offline, firmware or IP changes), and removes its retained messages on exit. See [docs/testing-on-homey.md](docs/testing-on-homey.md) for the full end-to-end process on a real Homey.
 
 ## Contributing
 

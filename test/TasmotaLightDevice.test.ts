@@ -4,6 +4,7 @@ import {
 import TasmotaLightDriver from '../drivers/tasmota_light/driver.js';
 import TasmotaLightDevice from '../drivers/tasmota_light/device.js';
 import { createDeviceUnderTest } from './helpers/homey.js';
+import { loadFixture } from './helpers/fixtures.js';
 
 /**
  * Tests for TasmotaLightDevice capability listener logic, on the real device
@@ -338,5 +339,34 @@ describe('TasmotaLightDevice SetOption30 relay lights (#81)', () => {
     const device = await createMockDevice({ settings: { lt_st: 0 }, capabilities: ['onoff'], capabilityValues: { onoff: false } });
     await device.handler({ onoff: true });
     expect(device.commands).toEqual([{ command: 'Power', payload: 'ON' }]);
+  });
+});
+
+describe('TasmotaLightDevice PWM light after relays (#86)', () => {
+  async function pairedBefore86(fixtureName: string) {
+    const fixture = loadFixture('16.1.0', fixtureName);
+    const config = fixture.messages[0].payload as { mac: string; t: string };
+    const dut = await createDeviceUnderTest(TasmotaLightDriver, TasmotaLightDevice, {
+      capabilities: ['onoff', 'dim'],
+      capabilityValues: { onoff: false, dim: 0.5 },
+      settings: { mac: config.mac, t: config.t, lt_st: 1 },
+    });
+    dut.t.receiveFixture(fixture);
+    await vi.waitFor(() => expect(dut.device.getSetting('ip')).toMatch(/^192\.0\.2\./));
+    return dut;
+  }
+
+  it('a light paired before #86 picks up its output from discovery and sends Power2', async () => {
+    const dut = await pairedBefore86('relay-dimmer');
+    expect(dut.device.getSetting('relay_index')).toBe(2);
+    await dut.t.setFromUser(dut.device, { onoff: true });
+    expect(dut.commands).toContainEqual({ command: 'Power2', payload: 'ON' });
+    dut.state({ POWER1: 'OFF', POWER2: 'ON' });
+    expect(dut.device.getCapabilityValue('onoff')).toBe(true);
+  });
+
+  it('a bulb keeps unindexed Power', async () => {
+    const dut = await pairedBefore86('rgbcw-bulb');
+    expect(dut.device.getSetting('relay_index') ?? null).toBeNull();
   });
 });
