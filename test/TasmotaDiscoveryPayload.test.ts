@@ -357,3 +357,39 @@ describe('energy monitor detection (#56)', () => {
     expect(TasmotaDiscoveryPayload.unusedPowerCapabilities(undefined, caps)).toEqual([]);
   });
 });
+
+describe('discovery refresh (#57)', () => {
+  const parse = (overrides: Record<string, unknown> = {}) => TasmotaDiscoveryPayload.parse(JSON.stringify(makeRaw(overrides)))!;
+  const paired = () => ({ ...parse().getBaseSettings(), power_on_state: '3', relay_index: 1 });
+
+  it('reports no changes when discovery matches the paired settings', () => {
+    expect(parse().changedSettings(paired())).toEqual({});
+  });
+
+  it('reports a new IP and firmware', () => {
+    expect(parse({ ip: '192.168.1.77', sw: '15.0.0' }).changedSettings(paired())).toEqual({ ip: '192.168.1.77', firmware: '15.0.0' });
+  });
+
+  it('compares the topic prefix array by value', () => {
+    expect(parse({ tp: ['cmnd', 'stat', 'tele'] }).changedSettings(paired())).toEqual({});
+    expect(parse({ tp: ['cmd', 'stat', 'tele'] }).changedSettings(paired())).toEqual({ tp: ['cmd', 'stat', 'tele'] });
+  });
+
+  it('never changes the MAC or settings it does not own', () => {
+    const changes = parse({ mac: 'AABBCCDDEE00' }).changedSettings(paired());
+    expect(changes).not.toHaveProperty('mac');
+    expect(changes).not.toHaveProperty('power_on_state');
+    expect(changes).not.toHaveProperty('relay_index');
+  });
+
+  it('fills in a hostname missing from older pairings', () => {
+    const { hn, ...withoutHn } = paired();
+    expect(parse({ hn: 'tasmota-1234' }).changedSettings(withoutHn)).toEqual({ hn: 'tasmota-1234' });
+  });
+
+  it('detects topic changes', () => {
+    expect(TasmotaDiscoveryPayload.changesTopic({ t: 'new_topic' })).toBe(true);
+    expect(TasmotaDiscoveryPayload.changesTopic({ ft: '%topic%/%prefix%/' })).toBe(true);
+    expect(TasmotaDiscoveryPayload.changesTopic({ ip: '192.168.1.77', firmware: '15.0.0' })).toBe(false);
+  });
+});

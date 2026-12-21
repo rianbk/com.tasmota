@@ -149,6 +149,25 @@ export class TasmotaDiscoveryPayload {
     };
   }
 
+  /**
+   * Settings from this discovery message that differ from a device's current
+   * settings (#57). The MAC is excluded: it identifies the device and never changes.
+   * Arrays (tp) are compared by value.
+   */
+  changedSettings(current: Record<string, unknown>): Record<string, unknown> {
+    const changes: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(this.getBaseSettings())) {
+      if (key === 'mac' || value === undefined) continue;
+      if (JSON.stringify(current[key]) !== JSON.stringify(value)) changes[key] = value;
+    }
+    return changes;
+  }
+
+  /** Whether a set of setting changes affects the device's MQTT topics. */
+  static changesTopic(changes: Record<string, unknown>): boolean {
+    return ['t', 'ft', 'tp', 'hn'].some((key) => key in changes);
+  }
+
   /** Display name: first friendly name or device name */
   get displayName(): string {
     return this.raw.fn[0] || this.raw.dn;
