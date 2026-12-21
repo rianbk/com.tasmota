@@ -23,6 +23,8 @@ npm run sim:watch      # Print MQTT commands/replies for the simulated devices
 
 `test/integration/` runs `MqttClient` and `DiscoveryManager` against a real broker (`test/helpers/broker.ts`: `startBroker()`, `connectDevice()` with a Tasmota-style last will, `dropConnection()` for an unclean drop, `broker.subscribed()` to wait for a subscription, `broker.published` to check QoS and retain). Prefer it over mocking `mqtt` for anything about message flow; it needs Node 22.19+.
 
+Device and driver tests run the real `app.ts`, drivers and devices: `vitest.config.ts` aliases `homey` (only present in Homey's runtime) to `test/helpers/homey-stub.ts`. Use `test/helpers/homey.ts`: `createTestHomey()` starts the app with MQTT replaced by a recorder (`receive()`, `receiveFixture()`, `commands()`), `createDeviceUnderTest()` gives one initialised device. Don't copy device logic into tests. When the app uses a new SDK method, add it to the stub. `test/PairingSnapshots.test.ts` snapshots pairing, capabilities and commands for every fixture in `test/fixtures/tasmota/`: review a snapshot diff before updating it with `npx vitest run -u test/PairingSnapshots.test.ts`.
+
 End-to-end testing on a real Homey (old vs new build, simulated devices, cleanup): `docs/testing-on-homey.md`. Use it for changes to pairing, capabilities, migrations or MQTT handling, and put the results table in the PR. Stopping `homey app run` leaves the app uninstalled on the Homey: finish with `homey app install` from `main` (the doc has the commands).
 
 ## Rules

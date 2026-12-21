@@ -1,172 +1,75 @@
 import {
-  describe, it, expect, vi, beforeEach, type Mock,
+  describe, it, expect, vi, beforeEach,
 } from 'vitest';
+import TasmotaLightDriver from '../drivers/tasmota_light/driver.js';
+import TasmotaLightDevice from '../drivers/tasmota_light/device.js';
+import { createDeviceUnderTest } from './helpers/homey.js';
 
 /**
- * Tests for TasmotaLightDevice capability listener logic.
- *
- * We can't instantiate Homey.Device directly, so we extract and test the
- * capability handler function in isolation by simulating what
- * registerMultipleCapabilityListener receives.
+ * Tests for TasmotaLightDevice capability listener logic, on the real device
+ * (test/helpers/homey.ts). The handler is called directly, without the 500 ms debounce.
  */
-
-// --- Helpers to build a minimal mock device ---
-
-interface MockDevice {
-  commands: Array<{ command: string; payload: string }>;
-  capabilities: Record<string, unknown>;
-  settings: Record<string, unknown>;
-  /** The handler registered via registerMultipleCapabilityListener */
-  handler: (values: Record<string, unknown>) => Promise<void>;
-  /** Simulate onSettings call (base + light device logic) */
-  onSettings: (args: { oldSettings: Record<string, unknown>; newSettings: Record<string, unknown>; changedKeys: string[] }) => Promise<void>;
-  /** Simulate onTasmotaState (base + light device logic) */
-  onTasmotaState: (data: Record<string, unknown>) => void;
-  /** Spy for setSettings calls */
-  setSettingsSpy: Mock;
-}
 
 /**
- * Creates a mock device and wires up the same logic as TasmotaLightDevice.onInit().
- * This mirrors the production code so we can test the coupling rules.
+ * The real TasmotaLightDevice on the test harness. `capabilities` and `settings`
+ * write through to the device, so tests can set up state before calling the handler.
  */
-function createMockDevice(opts?: {
+async function createMockDevice(opts?: {
   capabilities?: string[];
   capabilityValues?: Record<string, unknown>;
   settings?: Record<string, unknown>;
-}): MockDevice {
-  const capValues: Record<string, unknown> = {
-    onoff: true,
-    dim: 0.5,
-    light_temperature: 0.5,
-    light_hue: 0,
-    light_saturation: 0,
-    light_mode: 'color',
-    ...opts?.capabilityValues,
-  };
-  const settings: Record<string, unknown> = {
-    ct_min: 153,
-    ct_max: 500,
-    ...opts?.settings,
-  };
-  const commands: Array<{ command: string; payload: string }> = [];
-
-  function sendCommand(command: string, payload: string): void {
-    commands.push({ command, payload });
-  }
-
-  function getCapabilityValue(cap: string): unknown {
-    return capValues[cap] ?? null;
-  }
-
-  function getSettings(): Record<string, unknown> {
-    return settings;
-  }
-
-  // Replicate the handler logic from device.ts
-  const handler = async (values: Record<string, unknown>): Promise<void> => {
-    const onoff = values.onoff ?? getCapabilityValue('onoff');
-
-    // onoff takes precedence
-    if ('onoff' in values) {
-      if (!values.onoff) {
-        sendCommand('Power', 'OFF');
-        return;
-      }
-      sendCommand('Power', 'ON');
-    }
-
-    // If device is off and only color/temp/mode changed (no onoff/dim), don't turn on
-    if (!onoff && !('onoff' in values) && !('dim' in values)) {
-      return;
-    }
-
-    // dim to 0 = off, dim from 0 = on
-    if ('dim' in values) {
-      if (values.dim === 0) {
-        sendCommand('Power', 'OFF');
-        return;
-      }
-      if (!onoff) {
-        sendCommand('Power', 'ON');
-      }
-      sendCommand('Dimmer', String(Math.round((values.dim as number) * 100)));
-    }
-
-    // CT
-    if ('light_temperature' in values) {
-      const s = getSettings();
-      const ctMin = s.ct_min as number ?? 153;
-      const ctMax = s.ct_max as number ?? 500;
-      const ct = Math.round(ctMin + (values.light_temperature as number) * (ctMax - ctMin));
-      sendCommand('CT', String(ct));
-    }
-
-    // HSBColor
-    if ('light_hue' in values || 'light_saturation' in values) {
-      const hue = (values.light_hue ?? getCapabilityValue('light_hue') ?? 0) as number;
-      const sat = (values.light_saturation ?? getCapabilityValue('light_saturation') ?? 0) as number;
-      const d = (values.dim ?? getCapabilityValue('dim') ?? 1) as number;
-      sendCommand('HSBColor', `${Math.round(hue * 360)},${Math.round(sat * 100)},${Math.round(d * 100)}`);
-    }
-  };
-
-  const setSettingsSpy = vi.fn().mockResolvedValue(undefined);
-
-  // Simulate base class onSettings (PowerOnState)
-  const baseOnSettings = async (args: { oldSettings: Record<string, unknown>; newSettings: Record<string, unknown>; changedKeys: string[] }): Promise<void> => {
-    if (args.changedKeys.includes('power_on_state')) {
-      sendCommand('PowerOnState', args.newSettings.power_on_state as string);
-    }
-  };
-
-  // Simulate light device onSettings (Fade, Speed) + calls super
-  const onSettings = async (args: { oldSettings: Record<string, unknown>; newSettings: Record<string, unknown>; changedKeys: string[] }): Promise<void> => {
-    await baseOnSettings(args);
-    if (args.changedKeys.includes('fade')) {
-      sendCommand('Fade', args.newSettings.fade ? '1' : '0');
-    }
-    if (args.changedKeys.includes('speed')) {
-      sendCommand('Speed', String(args.newSettings.speed));
-    }
-  };
-
-  // Simulate base class onTasmotaState (WiFi + PowerOnState sync)
-  const baseOnTasmotaState = (data: Record<string, unknown>): void => {
-    if (typeof data['PowerOnState'] === 'number') {
-      setSettingsSpy({ power_on_state: String(data['PowerOnState']) });
-    }
-  };
-
-  // Simulate light device onTasmotaState (full state parsing + settings sync)
-  const onTasmotaState = (data: Record<string, unknown>): void => {
-    baseOnTasmotaState(data);
-
-    // Sync Fade and Speed
-    const settingsUpdate: Record<string, unknown> = {};
-    if (typeof data['Fade'] === 'string') {
-      settingsUpdate.fade = data['Fade'] === 'ON';
-    }
-    if (typeof data['Speed'] === 'number') {
-      settingsUpdate.speed = data['Speed'];
-    }
-    if (Object.keys(settingsUpdate).length > 0) {
-      setSettingsSpy(settingsUpdate);
-    }
-  };
-
+}) {
+  const dut = await createDeviceUnderTest(TasmotaLightDriver, TasmotaLightDevice, {
+    capabilities: opts?.capabilities ?? [
+      'onoff', 'dim', 'light_temperature', 'light_hue', 'light_saturation', 'light_mode',
+      'measure_signal_strength', 'measure_wifi_percent',
+    ],
+    capabilityValues: {
+      onoff: true,
+      dim: 0.5,
+      light_temperature: 0.5,
+      light_hue: 0,
+      light_saturation: 0,
+      light_mode: 'color',
+      ...opts?.capabilityValues,
+    },
+    settings: { ct_min: 153, ct_max: 500, ...opts?.settings },
+  });
+  const { device } = dut;
   return {
-    commands, capabilities: capValues, settings, handler, onSettings, onTasmotaState, setSettingsSpy,
+    get commands() {
+      return dut.commands;
+    },
+    capabilities: new Proxy({} as Record<string, unknown>, {
+      get: (_t, cap: string) => device.getCapabilityValue(cap),
+      set: (_t, cap: string, value) => {
+        device.setCapabilityValue(cap, value).catch(() => {});
+        return true;
+      },
+    }),
+    settings: new Proxy({} as Record<string, unknown>, {
+      get: (_t, key: string) => device.getSetting(key),
+      set: (_t, key: string, value) => {
+        device.setSettings({ [key]: value }).catch(() => {});
+        return true;
+      },
+    }),
+    handler: dut.multiListener(),
+    onSettings: (args: Parameters<TasmotaLightDevice['onSettings']>[0]) => device.onSettings(args),
+    onTasmotaState: dut.state,
+    setSettingsSpy: vi.spyOn(device, 'setSettings'),
   };
 }
+
+type MockDevice = Awaited<ReturnType<typeof createMockDevice>>;
 
 // --- Tests ---
 
 describe('TasmotaLightDevice capability coupling', () => {
   let device: MockDevice;
 
-  beforeEach(() => {
-    device = createMockDevice();
+  beforeEach(async () => {
+    device = await createMockDevice();
   });
 
   describe('onoff precedence', () => {
@@ -218,7 +121,7 @@ describe('TasmotaLightDevice capability coupling', () => {
   });
 
   describe('color/temp while off — must NOT turn on', () => {
-    beforeEach(() => {
+    beforeEach(async () => {
       device.capabilities.onoff = false;
     });
 
@@ -324,8 +227,8 @@ describe('TasmotaLightDevice capability coupling', () => {
 describe('TasmotaLightDevice settings', () => {
   let device: MockDevice;
 
-  beforeEach(() => {
-    device = createMockDevice();
+  beforeEach(async () => {
+    device = await createMockDevice();
   });
 
   describe('onSettings sends commands', () => {
@@ -367,22 +270,22 @@ describe('TasmotaLightDevice settings', () => {
   });
 
   describe('state sync updates settings', () => {
-    it('STATE with Fade and Speed updates settings', () => {
+    it('STATE with Fade and Speed updates settings', async () => {
       device.onTasmotaState({ Fade: 'ON', Speed: 10 });
       expect(device.setSettingsSpy).toHaveBeenCalledWith({ fade: true, speed: 10 });
     });
 
-    it('STATE with Fade OFF syncs false', () => {
+    it('STATE with Fade OFF syncs false', async () => {
       device.onTasmotaState({ Fade: 'OFF', Speed: 4 });
       expect(device.setSettingsSpy).toHaveBeenCalledWith({ fade: false, speed: 4 });
     });
 
-    it('RESULT with PowerOnState updates settings', () => {
+    it('RESULT with PowerOnState updates settings', async () => {
       device.onTasmotaState({ PowerOnState: 2 });
       expect(device.setSettingsSpy).toHaveBeenCalledWith({ power_on_state: '2' });
     });
 
-    it('state without Fade/Speed/PowerOnState does not call setSettings', () => {
+    it('state without Fade/Speed/PowerOnState does not call setSettings', async () => {
       device.onTasmotaState({ POWER: 'ON', Dimmer: 50 });
       expect(device.setSettingsSpy).not.toHaveBeenCalled();
     });
