@@ -312,3 +312,31 @@ describe('TasmotaLightDevice on/off-only lights (lt_st 0, #80)', () => {
     expect(device.dut.device.hasCapability('dim')).toBe(true);
   });
 });
+
+describe('TasmotaLightDevice SetOption30 relay lights (#81)', () => {
+  it('relay_index 2 sends Power2 and reads POWER2 only', async () => {
+    const device = await createMockDevice({
+      settings: { lt_st: 0, relay_index: 2 }, capabilities: ['onoff'], capabilityValues: { onoff: false },
+    });
+    await device.handler({ onoff: true });
+    expect(device.commands).toEqual([{ command: 'Power2', payload: 'ON' }]);
+    device.onTasmotaState({ POWER1: 'OFF', POWER2: 'ON' });
+    expect(device.capabilities.onoff).toBe(true);
+    device.onTasmotaState({ POWER1: 'OFF', POWER: 'OFF' });
+    expect(device.capabilities.onoff).toBe(true);
+  });
+
+  it('relay_index 1 also accepts unindexed POWER', async () => {
+    const device = await createMockDevice({
+      settings: { lt_st: 0, relay_index: 1 }, capabilities: ['onoff'], capabilityValues: { onoff: false },
+    });
+    device.onTasmotaState({ POWER: 'ON' });
+    expect(device.capabilities.onoff).toBe(true);
+  });
+
+  it('a light paired before #81 (no relay_index) still sends Power', async () => {
+    const device = await createMockDevice({ settings: { lt_st: 0 }, capabilities: ['onoff'], capabilityValues: { onoff: false } });
+    await device.handler({ onoff: true });
+    expect(device.commands).toEqual([{ command: 'Power', payload: 'ON' }]);
+  });
+});

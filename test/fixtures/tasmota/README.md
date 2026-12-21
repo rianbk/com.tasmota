@@ -14,6 +14,8 @@ Each file is derived from the firmware source at that release tag (the `source` 
 
 8.5.0 and earlier have no native discovery. There was no 9.0 release: 9.1.0 followed 8.5.1.
 
+`dual-relay-so30` is a Sonoff Dual with `SetOption30 1`: 9.1.0 and 16.1.0 keep `rl` 1 and report `so` `30` as 1 (`lk` and `lt_st` don't depend on it); 8.5.1 sends `rl` 2.
+
 The `sensors` payloads are representative `tele/SENSOR` content (the discovery message reuses it), not exact captures.
 
 ## Adding a version

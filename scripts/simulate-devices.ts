@@ -97,6 +97,24 @@ const devices = [
     }),
   },
   {
+    // SetOption30: both relays exposed as on/off lights (#81)
+    name: 'Light Relays',
+    mac: 'AABB07070707',
+    topic: 'tasmota_so30',
+    rl: [1, 1, 0, 0, 0, 0, 0, 0],
+    lt_st: 0,
+    so: { 30: 1 },
+    fn: ['Hall Light', 'Stair Light'],
+    sensorDiscovery: { sn: { Time: '' }, ver: 1 },
+    state: () => ({
+      POWER1: 'OFF',
+      POWER2: 'OFF',
+      Wifi: {
+        AP: 1, SSId: 'HomeNet', RSSI: 70, Signal: -65,
+      },
+    }),
+  },
+  {
     name: 'Temp Sensor',
     mac: 'AABB04040404',
     topic: 'tasmota_temp',
@@ -175,7 +193,7 @@ function makeDiscovery(dev: typeof devices[0]) {
     rl: dev.rl,
     lt_st: dev.lt_st,
     if: (dev as any).if ?? 0,
-    so: {},
+    so: (dev as any).so ?? {},
     sho: (dev as any).sho,
     ofln: 'Offline',
     onln: 'Online',

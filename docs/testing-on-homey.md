@@ -43,6 +43,7 @@ Use `run` for the build under test, and `install` to leave the Homey on a known 
 | Temp Sensor | `AABB04040404` | `tasmota_temp` | AM2301 temperature/humidity |
 | Roller Blind | `AABB05050505` | `tasmota_blind` | Shutter |
 | Ceiling Fan | `AABB06060606` | `tasmota_fan` | iFan |
+| Light Relays (Hall Light, Stair Light) | `AABB07070707` | `tasmota_so30` | Two relays with `SetOption30 1` (relays as on/off lights) |
 
 Add a device to the `devices` array when a change needs a new shape, using payloads captured from real hardware where possible.
 

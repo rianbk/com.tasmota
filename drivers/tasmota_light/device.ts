@@ -20,10 +20,10 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
       // onoff takes precedence
       if ('onoff' in values) {
         if (!values.onoff) {
-          this.sendCommand('Power', 'OFF');
+          this.sendCommand(this.powerCommand, 'OFF');
           return;
         }
-        this.sendCommand('Power', 'ON');
+        this.sendCommand(this.powerCommand, 'ON');
       }
 
       // If device is off and only color/temp/mode changed (no onoff/dim), don't turn on
@@ -34,11 +34,11 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
       // dim to 0 = off, dim from 0 = on
       if ('dim' in values) {
         if (values.dim === 0) {
-          this.sendCommand('Power', 'OFF');
+          this.sendCommand(this.powerCommand, 'OFF');
           return;
         }
         if (!onoff) {
-          this.sendCommand('Power', 'ON');
+          this.sendCommand(this.powerCommand, 'ON');
         }
         this.sendCommand('Dimmer', String(Math.round(values.dim * 100)));
       }
@@ -62,6 +62,16 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
 
       // light_mode: no command needed — mode is implicit from the last CT or HSBColor sent
     }, 500);
+  }
+
+  /** Relay this light switches, for SetOption30 relay lights paired one per relay (#81) */
+  private get relayIndex(): number | null {
+    const index = this.getSetting('relay_index');
+    return typeof index === 'number' && index >= 1 ? index : null;
+  }
+
+  private get powerCommand(): string {
+    return this.relayIndex ? `Power${this.relayIndex}` : 'Power';
   }
 
   /**
@@ -97,8 +107,12 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
 
     const settings = this.getSettings();
 
-    // Power state — check POWER1 first (multi-relay), fall back to POWER (single-relay)
-    const power = data['POWER1'] as string | undefined ?? data['POWER'] as string | undefined;
+    // Power state: a relay light reads its own POWER<n> (POWER too for relay 1);
+    // otherwise POWER1 (multi-relay) or POWER (single-relay)
+    const index = this.relayIndex;
+    const power = index
+      ? data[`POWER${index}`] as string | undefined ?? (index === 1 ? data['POWER'] as string | undefined : undefined)
+      : data['POWER1'] as string | undefined ?? data['POWER'] as string | undefined;
     if (power != null) {
       this.setCapabilityValueIfChanged('onoff', power === 'ON');
     }
