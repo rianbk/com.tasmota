@@ -9,7 +9,7 @@
     "url": "https://github.com/rianbk/com.tasmota.git"
   },
   "engines": {
-    "node": ">=16.0.0"
+    "node": ">=22.0.0"
   },
   "scripts": {
     "build": "tsc",
@@ -23,9 +23,9 @@
     "mqtt": "^5.15.2"
   },
   "devDependencies": {
-    "@tsconfig/node16": "^16.1.8",
+    "@tsconfig/node22": "^22.0.8",
     "@types/homey": "npm:homey-apps-sdk-v3-types@^0.3.12",
-    "@types/node": "^26.2.0",
+    "@types/node": "^22.20.8",
     "eslint": "^8.57.1",
     "eslint-config-athom": "^4.0.2",
     "typescript": "^6.0.3",
