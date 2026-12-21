@@ -1,5 +1,6 @@
 import Homey from 'homey';
 import type TasmotaMqttApp from '../app.js';
+import { TasmotaDiscoveryPayload } from '../lib/TasmotaDiscoveryPayload.js';
 import {
   buildTopic, type TopicParts, PREFIX_CMND, PREFIX_TELE,
 } from '../lib/TopicBuilder.js';
@@ -11,6 +12,7 @@ import {
 export default class TasmotaDeviceBase extends Homey.Device {
   private topicParts!: TopicParts;
   private boundHandleMessage!: (topic: string, payload: string) => void;
+  private boundOnDiscovery?: (mac: string, config: TasmotaDiscoveryPayload) => void;
 
   async onInit(): Promise<void> {
     const settings = this.getSettings();
@@ -37,6 +39,38 @@ export default class TasmotaDeviceBase extends Homey.Device {
     this.requestState();
 
     this.log(`Tasmota device initialized: ${this.getName()} (${settings.mac})`);
+
+    // Keep IP, firmware, model and topics in step with the device's discovery
+    // message (#57). On app start the retained message arrives as
+    // device_discovered; later changes arrive as device_updated.
+    this.boundOnDiscovery = (mac, config) => {
+      if (mac === settings.mac) this.applyDiscovery(config).catch(this.error);
+    };
+    app.discoveryManager.on('device_discovered', this.boundOnDiscovery);
+    app.discoveryManager.on('device_updated', this.boundOnDiscovery);
+    const known = app.discoveryManager.getDevice(settings.mac)?.config;
+    if (known) await this.applyDiscovery(known).catch(this.error);
+  }
+
+  /** Update settings (and MQTT routing, if the topic changed) from a discovery message. */
+  private async applyDiscovery(config: TasmotaDiscoveryPayload): Promise<void> {
+    const changes = config.changedSettings(this.getSettings());
+    if (Object.keys(changes).length === 0) return;
+
+    this.log(`Discovery changed: ${Object.keys(changes).join(', ')}`);
+    await this.setSettings(changes);
+
+    if (TasmotaDiscoveryPayload.changesTopic(changes)) {
+      const app = this.homey.app as TasmotaMqttApp;
+      const settings = this.getSettings();
+      app.unregisterMessageHandler(this.topicParts.t, this.boundHandleMessage);
+      this.topicParts = {
+        ft: settings.ft, tp: settings.tp, t: settings.t, hn: settings.hn, mac: settings.mac,
+      };
+      app.registerMessageHandler(settings.t, this.boundHandleMessage);
+      app.mqttClient.subscribe(buildTopic(this.topicParts, PREFIX_TELE, 'LWT'));
+      this.requestState();
+    }
   }
 
   /** Send a Tasmota command via MQTT */
@@ -159,6 +193,10 @@ export default class TasmotaDeviceBase extends Homey.Device {
   private cleanup(): void {
     const app = this.homey.app as TasmotaMqttApp;
     app.unregisterMessageHandler(this.topicParts.t, this.boundHandleMessage);
+    if (this.boundOnDiscovery) {
+      app.discoveryManager.off('device_discovered', this.boundOnDiscovery);
+      app.discoveryManager.off('device_updated', this.boundOnDiscovery);
+    }
   }
 
   async onUninit(): Promise<void> {
