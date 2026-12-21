@@ -36,6 +36,15 @@ const devices = [
     topic: 'tasmota_plug',
     rl: [1, 0, 0, 0, 0, 0, 0, 0],
     lt_st: 0,
+    sensorDiscovery: {
+      sn: {
+        Time: '',
+        ENERGY: {
+          TotalStartTime: '', Total: 100, Yesterday: 0, Today: 0, Power: 0, Voltage: 230, Current: 0,
+        },
+      },
+      ver: 1,
+    },
     state: () => ({
       POWER: Math.random() > 0.5 ? 'ON' : 'OFF',
       Wifi: {
@@ -58,6 +67,7 @@ const devices = [
     rl: [1, 1, 0, 0, 0, 0, 0, 0],
     lt_st: 0,
     fn: ['Dual Relay 1', 'Dual Relay 2'],
+    sensorDiscovery: { sn: { Time: '' }, ver: 1 }, // no energy monitor
     state: () => ({
       POWER1: 'ON',
       POWER2: 'OFF',

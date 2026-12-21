@@ -11,6 +11,7 @@ export const LIGHT_RGBCW = 5;
 
 /** WiFi monitoring capabilities shared by all device types */
 const WIFI_CAPABILITIES = ['measure_signal_strength', 'measure_wifi_percent'];
+const POWER_CAPABILITIES = ['measure_power', 'meter_power'];
 
 /** Relay type values */
 export const RELAY_NONE = 0;
@@ -209,9 +210,35 @@ export class TasmotaDiscoveryPayload {
     return caps;
   }
 
-  /** Get capabilities list for a relay/switch device */
-  getRelayCapabilities(): string[] {
-    return ['onoff', 'measure_power', 'meter_power', ...WIFI_CAPABILITIES];
+  /**
+   * Get capabilities list for a relay/switch device.
+   * Power capabilities are only added when the device has an energy monitor: Homey uses
+   * `measure_power` whenever present, which would bypass the driver's power approximation.
+   * If the sensors discovery message hasn't been received (unknown), keep them to be safe.
+   */
+  getRelayCapabilities(sensors?: SensorsPayload | null): string[] {
+    const power = TasmotaDiscoveryPayload.hasEnergyMonitor(sensors) === false ? [] : POWER_CAPABILITIES;
+    return ['onoff', ...power, ...WIFI_CAPABILITIES];
+  }
+
+  /**
+   * Whether the device reports an energy monitor. Tasmota's sensors discovery message is the
+   * same JSON as tele/SENSOR, so it includes an `ENERGY` object when an energy driver is active.
+   * Returns undefined when the sensors message hasn't been received.
+   */
+  static hasEnergyMonitor(sensors: SensorsPayload | null | undefined): boolean | undefined {
+    if (!sensors?.sn) return undefined;
+    const energy = sensors.sn['ENERGY'];
+    return typeof energy === 'object' && energy !== null;
+  }
+
+  /**
+   * Power capabilities a paired relay device has but shouldn't, because its sensors discovery
+   * shows no energy monitor. Used to migrate devices paired before this was checked.
+   */
+  static unusedPowerCapabilities(sensors: SensorsPayload | null | undefined, capabilities: string[]): string[] {
+    if (TasmotaDiscoveryPayload.hasEnergyMonitor(sensors) !== false) return [];
+    return POWER_CAPABILITIES.filter((cap) => capabilities.includes(cap));
   }
 
   /** Get capabilities list for a shutter device */
