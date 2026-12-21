@@ -1,0 +1,101 @@
+{
+  "tasmota": "8.5.1",
+  "device": "Sonoff iFan03",
+  "source": "tasmota/xdrv_12_home_assistant.ino at v8.5.1 (NewHAssDiscovery)",
+  "messages": [
+    {
+      "topic": "tasmota/discovery/DC4F22A1B2C7/config",
+      "retain": true,
+      "qos": 0,
+      "payload": {
+        "ip": "192.0.2.209",
+        "dn": "Ceiling Fan",
+        "fn": [
+          "Ceiling Fan",
+          "Tasmota2",
+          "Tasmota3",
+          "Tasmota4",
+          null,
+          null,
+          null,
+          null
+        ],
+        "hn": "tasmota-A1B2C7-5767",
+        "mac": "DC4F22A1B2C7",
+        "md": "Sonoff iFan03",
+        "ofln": "Offline",
+        "onln": "Online",
+        "state": [
+          "OFF",
+          "ON",
+          "TOGGLE",
+          "HOLD"
+        ],
+        "sw": "8.5.1",
+        "t": "tasmota_A1B2C7",
+        "ft": "%prefix%/%topic%/",
+        "tp": [
+          "cmnd",
+          "stat",
+          "tele"
+        ],
+        "rl": [
+          1,
+          1,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "swc": [
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "btn": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "so": {
+          "11": 0,
+          "13": 0,
+          "17": 0,
+          "20": 0,
+          "30": 0,
+          "68": 0,
+          "73": 0,
+          "80": 0
+        },
+        "lk": 1,
+        "lt_st": 0,
+        "ver": 1
+      }
+    },
+    {
+      "topic": "tasmota/discovery/DC4F22A1B2C7/sensors",
+      "retain": true,
+      "qos": 0,
+      "payload": {
+        "sn": {
+          "Time": "2026-12-22T08:00:00"
+        },
+        "ver": 1
+      }
+    },
+    {
+      "topic": "tele/tasmota_A1B2C7/LWT",
+      "retain": true,
+      "qos": 0,
+      "payload": "Online"
+    }
+  ]
+}

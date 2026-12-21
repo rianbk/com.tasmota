@@ -1,0 +1,127 @@
+{
+  "tasmota": "9.1.0",
+  "device": "Sonoff Pow R2",
+  "source": "tasmota/xdrv_12_home_assistant.ino at v9.1.0 (HassDiscoveryRelays, NewHAssDiscovery)",
+  "messages": [
+    {
+      "topic": "tasmota/discovery/DC4F22A1B2C3/config",
+      "retain": true,
+      "qos": 0,
+      "payload": {
+        "ip": "192.0.2.205",
+        "dn": "Desk Plug",
+        "fn": [
+          "Desk Plug",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "hn": "tasmota-A1B2C3-5763",
+        "mac": "DC4F22A1B2C3",
+        "md": "Sonoff Pow R2",
+        "ty": 0,
+        "if": 0,
+        "ofln": "Offline",
+        "onln": "Online",
+        "state": [
+          "OFF",
+          "ON",
+          "TOGGLE",
+          "HOLD"
+        ],
+        "sw": "9.1.0",
+        "t": "tasmota_A1B2C3",
+        "ft": "%prefix%/%topic%/",
+        "tp": [
+          "cmnd",
+          "stat",
+          "tele"
+        ],
+        "rl": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "swc": [
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "swn": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "btn": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "so": {
+          "4": 0,
+          "11": 0,
+          "13": 0,
+          "17": 0,
+          "20": 0,
+          "30": 0,
+          "68": 0,
+          "73": 0,
+          "82": 0,
+          "114": 0
+        },
+        "lk": 1,
+        "lt_st": 0,
+        "ver": 1
+      }
+    },
+    {
+      "topic": "tasmota/discovery/DC4F22A1B2C3/sensors",
+      "retain": true,
+      "qos": 0,
+      "payload": {
+        "sn": {
+          "Time": "2026-12-22T08:00:00",
+          "ENERGY": {
+            "TotalStartTime": "2026-01-01T00:00:00",
+            "Total": 12.345,
+            "Yesterday": 0.512,
+            "Today": 0.128,
+            "Power": 42,
+            "ApparentPower": 50,
+            "ReactivePower": 27,
+            "Factor": 0.84,
+            "Voltage": 240,
+            "Current": 0.208
+          }
+        },
+        "ver": 1
+      }
+    },
+    {
+      "topic": "tele/tasmota_A1B2C3/LWT",
+      "retain": true,
+      "qos": 0,
+      "payload": "Online"
+    }
+  ]
+}
