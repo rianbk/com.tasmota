@@ -16,6 +16,11 @@ updates:
       # .homeycompose/app.json). Keep types on 22 so newer Node APIs fail to compile.
       - dependency-name: "@types/node"
         update-types: [version-update:semver-major]
+      # TypeScript 7 drops @typescript-eslint/eslint-plugin from the install
+      # (it comes via eslint-config-athom on eslint 8), so lint fails (#66).
+      # Revisit with the eslint ignore above.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
