@@ -60,6 +60,23 @@ describe('TasmotaDiscoveryPayload.parse', () => {
   });
 });
 
+describe('relayLightIndices (#81)', () => {
+  it('lists SetOption30 relays', () => {
+    const p = new TasmotaDiscoveryPayload(makeRaw({ rl: [RELAY_RELAY, RELAY_RELAY, RELAY_NONE], lt_st: 0, so: { 30: 1 } }));
+    expect(p.relayLightIndices).toEqual([1, 2]);
+  });
+
+  it('is empty when the device has a PWM light, so lights stay one device', () => {
+    const p = new TasmotaDiscoveryPayload(makeRaw({ rl: [RELAY_RELAY, RELAY_LIGHT], lt_st: LIGHT_RGBCW, so: { 30: 1 } }));
+    expect(p.relayLightIndices).toEqual([]);
+  });
+
+  it('is empty without SetOption30', () => {
+    const p = new TasmotaDiscoveryPayload(makeRaw({ rl: [RELAY_RELAY, RELAY_RELAY], lt_st: 0 }));
+    expect(p.relayLightIndices).toEqual([]);
+  });
+});
+
 describe('getLightCapabilities', () => {
   it('returns onoff without dim when lt_st is 0 (iFan light, SetOption30 relay: no Dimmer in Tasmota, #80)', () => {
     const p = new TasmotaDiscoveryPayload(makeRaw({ rl: [RELAY_LIGHT], lt_st: 0, if: 1 }));

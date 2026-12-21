@@ -1,0 +1,115 @@
+{
+  "tasmota": "9.1.0",
+  "device": "Sonoff Dual R2",
+  "source": "tasmota/xdrv_12_home_assistant.ino at v9.1.0 (HassDiscoveryRelays, NewHAssDiscovery)",
+  "messages": [
+    {
+      "topic": "tasmota/discovery/DC4F22A1B2C9/config",
+      "retain": true,
+      "qos": 0,
+      "payload": {
+        "ip": "192.0.2.11",
+        "dn": "Hall Light",
+        "fn": [
+          "Hall Light",
+          "Stair Light",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "hn": "tasmota-A1B2C9-5769",
+        "mac": "DC4F22A1B2C9",
+        "md": "Sonoff Dual R2",
+        "ty": 0,
+        "if": 0,
+        "ofln": "Offline",
+        "onln": "Online",
+        "state": [
+          "OFF",
+          "ON",
+          "TOGGLE",
+          "HOLD"
+        ],
+        "sw": "9.1.0",
+        "t": "tasmota_A1B2C9",
+        "ft": "%prefix%/%topic%/",
+        "tp": [
+          "cmnd",
+          "stat",
+          "tele"
+        ],
+        "rl": [
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "swc": [
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "swn": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "btn": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "so": {
+          "4": 0,
+          "11": 0,
+          "13": 0,
+          "17": 0,
+          "20": 0,
+          "30": 1,
+          "68": 0,
+          "73": 0,
+          "82": 0,
+          "114": 0
+        },
+        "lk": 1,
+        "lt_st": 0,
+        "ver": 1
+      }
+    },
+    {
+      "topic": "tasmota/discovery/DC4F22A1B2C9/sensors",
+      "retain": true,
+      "qos": 0,
+      "payload": {
+        "sn": {
+          "Time": "2026-12-22T08:00:00"
+        },
+        "ver": 1
+      }
+    },
+    {
+      "topic": "tele/tasmota_A1B2C9/LWT",
+      "retain": true,
+      "qos": 0,
+      "payload": "Online"
+    }
+  ]
+}

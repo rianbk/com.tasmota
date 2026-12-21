@@ -47,6 +47,53 @@ exports[`Tasmota 8.5.1 dual-relay > pairing and commands 1`] = `
 }
 `;
 
+exports[`Tasmota 8.5.1 dual-relay-so30 > pairing and commands 1`] = `
+{
+  "light": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power1 ON",
+        "{"onoff":false} → Power1 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C9",
+      "name": "Hall Light",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C9_relay2",
+      "name": "Stair Light",
+      "settings": {
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
 exports[`Tasmota 8.5.1 ifan03 > pairing and commands 1`] = `
 {
   "switch": [
@@ -313,6 +360,53 @@ exports[`Tasmota 9.1.0 dual-relay > pairing and commands 1`] = `
 }
 `;
 
+exports[`Tasmota 9.1.0 dual-relay-so30 > pairing and commands 1`] = `
+{
+  "light": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power1 ON",
+        "{"onoff":false} → Power1 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C9",
+      "name": "Hall Light",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C9_relay2",
+      "name": "Stair Light",
+      "settings": {
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
 exports[`Tasmota 9.1.0 ifan03 > pairing and commands 1`] = `
 {
   "fan": [
@@ -532,6 +626,53 @@ exports[`Tasmota 16.1.0 dual-relay > pairing and commands 1`] = `
       "errors": [],
       "id": "DC4F22A1B2C4_relay2",
       "name": "Garden",
+      "settings": {
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 16.1.0 dual-relay-so30 > pairing and commands 1`] = `
+{
+  "light": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power1 ON",
+        "{"onoff":false} → Power1 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C9",
+      "name": "Hall Light",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2C9_relay2",
+      "name": "Stair Light",
       "settings": {
         "relay_index": 2,
       },

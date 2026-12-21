@@ -76,7 +76,7 @@ Drivers use a two-tier base class hierarchy. The base classes live in `drivers/T
 | `tasmota_shutter` | blinds | `hasShutter()` (rl=3) | windowcoverings_set, windowcoverings_state, windowcoverings_tilt_set |
 | `tasmota_fan` | fan | `isIfan` (if>0) | onoff = fan (`FanSpeed 0` / last speed, never `Power1`, which is the iFan's light and pairs via `tasmota_light`), system fan_speed (0–1 ↔ Tasmota FanSpeed 0–3, `lib/FanSpeed.ts`); "Set fan speed to" preset Flow action |
 
-Multi-relay devices (e.g., Sonoff Dual) create separate Homey devices per relay, each with a `relay_index` setting targeting `Power1`/`Power2`/etc.
+Multi-relay devices (e.g., Sonoff Dual) create separate Homey devices per relay, each with a `relay_index` setting targeting `Power1`/`Power2`/etc. With SetOption30 (`so.30` = 1, relays as lights) and no PWM light, the Light driver does the same: one on/off light per relay; relay 1 keeps the MAC as its id so lights paired before #81 stay relay 1.
 
 To add a new device type: create a new driver folder under `drivers/`, extend the base classes, implement `filterDevice()` on the driver and state/capability handlers on the device.
 

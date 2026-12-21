@@ -186,6 +186,16 @@ export class TasmotaDiscoveryPayload {
     return this.relays.some((_, i) => this.isLight(i));
   }
 
+  /**
+   * 1-based indices of relays that are on/off lights: SetOption30 relays
+   * (rl 1 + so.30; rl 2 on 8.5.1) or an iFan's light. Only when the device has
+   * no PWM light (lt_st 0); with one, lights stay a single device (#81).
+   */
+  get relayLightIndices(): number[] {
+    if (this.lightSubtype > 0) return [];
+    return this.relays.flatMap((_, i) => (this.isLight(i) ? [i + 1] : []));
+  }
+
   /** Whether any relay is a plain relay (not a light, shutter, or iFan) */
   hasRelay(): boolean {
     return !this.isIfan && this.relays.some((r, i) => r === RELAY_RELAY && !this.isLight(i));
