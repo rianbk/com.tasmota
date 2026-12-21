@@ -306,3 +306,54 @@ describe('getSensorKeys', () => {
     expect(TasmotaDiscoveryPayload.getSensorKeys(null)).toEqual([]);
   });
 });
+
+describe('energy monitor detection (#56)', () => {
+  // Shapes follow Tasmota's sensors discovery: {"sn": <tele/SENSOR JSON>, "ver": 1}
+  const withEnergy: SensorsPayload = {
+    sn: {
+      Time: '2026-12-21T10:00:00',
+      ENERGY: {
+        TotalStartTime: '2026-01-01T00:00:00', Total: 12.3, Yesterday: 0.1, Today: 0.05, Power: 42, Voltage: 230, Current: 0.2,
+      },
+    },
+    ver: 1,
+  };
+  const plainRelay: SensorsPayload = { sn: { Time: '2026-12-21T10:00:00' }, ver: 1 };
+  const relayWithClimateSensor: SensorsPayload = {
+    sn: { Time: '2026-12-21T10:00:00', SI7021: { Temperature: 21.1, Humidity: 55.2, DewPoint: 11.7 }, TempUnit: 'C' },
+    ver: 1,
+  };
+  const relay = new TasmotaDiscoveryPayload(makeRaw({ rl: [RELAY_RELAY], lt_st: 0 }));
+
+  it('hasEnergyMonitor: true with ENERGY, false without, undefined when unknown', () => {
+    expect(TasmotaDiscoveryPayload.hasEnergyMonitor(withEnergy)).toBe(true);
+    expect(TasmotaDiscoveryPayload.hasEnergyMonitor(plainRelay)).toBe(false);
+    expect(TasmotaDiscoveryPayload.hasEnergyMonitor(relayWithClimateSensor)).toBe(false);
+    expect(TasmotaDiscoveryPayload.hasEnergyMonitor(undefined)).toBeUndefined();
+    expect(TasmotaDiscoveryPayload.hasEnergyMonitor(null)).toBeUndefined();
+  });
+
+  it('getRelayCapabilities includes power capabilities with an energy monitor', () => {
+    expect(relay.getRelayCapabilities(withEnergy)).toEqual(
+      ['onoff', 'measure_power', 'meter_power', 'measure_signal_strength', 'measure_wifi_percent'],
+    );
+  });
+
+  it('getRelayCapabilities omits power capabilities without an energy monitor', () => {
+    expect(relay.getRelayCapabilities(plainRelay)).toEqual(['onoff', 'measure_signal_strength', 'measure_wifi_percent']);
+    expect(relay.getRelayCapabilities(relayWithClimateSensor)).not.toContain('measure_power');
+  });
+
+  it('getRelayCapabilities keeps power capabilities when sensors discovery is unknown', () => {
+    expect(relay.getRelayCapabilities()).toContain('measure_power');
+    expect(relay.getRelayCapabilities(null)).toContain('meter_power');
+  });
+
+  it('unusedPowerCapabilities lists only power capabilities present on a non-metering device', () => {
+    const caps = ['onoff', 'measure_power', 'meter_power', 'measure_signal_strength'];
+    expect(TasmotaDiscoveryPayload.unusedPowerCapabilities(plainRelay, caps)).toEqual(['measure_power', 'meter_power']);
+    expect(TasmotaDiscoveryPayload.unusedPowerCapabilities(plainRelay, ['onoff', 'meter_power'])).toEqual(['meter_power']);
+    expect(TasmotaDiscoveryPayload.unusedPowerCapabilities(withEnergy, caps)).toEqual([]);
+    expect(TasmotaDiscoveryPayload.unusedPowerCapabilities(undefined, caps)).toEqual([]);
+  });
+});

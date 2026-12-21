@@ -57,7 +57,7 @@ Drivers use a two-tier base class hierarchy:
 | Driver | Class | Discovery filter | Key capabilities |
 |--------|-------|------------------|-----------------|
 | `tasmota_light` | light | `hasLight()` (rl=2 or rl=1+so.30) | onoff, dim, light_temperature, light_hue, light_saturation |
-| `tasmota_switch` | socket | `hasRelay()` (rl=1, not light) | onoff, measure_power, meter_power |
+| `tasmota_switch` | socket | `hasRelay()` (rl=1, not light) | onoff; measure_power, meter_power only if sensors discovery has `ENERGY` |
 | `tasmota_sensor` | sensor | `hasSensorOnly()` (all rl=0) | measure_temperature, measure_humidity, measure_pressure |
 | `tasmota_shutter` | blinds | `hasShutter()` (rl=3) | windowcoverings_set, windowcoverings_state, windowcoverings_tilt_set |
 | `tasmota_fan` | fan | `isIfan` (if>0) | onoff (light), fan_speed (off/low/medium/high) |
