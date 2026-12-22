@@ -89,4 +89,13 @@ describe('custom FullTopic', () => {
     expect(t.app.discoveryManager.getDevice('DC4F22A1B2CC')?.online).toBe(true);
     expect((await driver.onPairListDevices()).map((d) => d.name)).toEqual(['Garage Plug']);
   });
+
+  it('stops listening to a custom LWT topic when the device is removed from discovery', async () => {
+    const t = await createTestHomey();
+    const unsubscribe = vi.spyOn(t.app.mqttClient, 'unsubscribe').mockImplementation(() => {});
+    t.receiveFixture(loadFixture('16.1.0', 'plug-custom-topic'));
+    t.receive('tasmota/discovery/DC4F22A1B2CC/config', '');
+    expect(unsubscribe).toHaveBeenCalledWith('tasmota_A1B2CC/tele/LWT');
+    expect(t.app.discoveryManager.getDevice('DC4F22A1B2CC')).toBeUndefined();
+  });
 });

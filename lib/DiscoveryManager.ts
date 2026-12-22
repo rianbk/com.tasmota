@@ -68,8 +68,10 @@ export class DiscoveryManager extends EventEmitter {
     if (!payload || payload.trim() === '') {
       if (this.devices.has(mac)) {
         const removed = this.devices.get(mac)!;
-        this.lwtCache.delete(buildLwtTopic(removed.config.topicParts));
+        const lwtTopic = buildLwtTopic(removed.config.topicParts);
+        this.lwtCache.delete(lwtTopic);
         this.devices.delete(mac);
+        this.releaseLwt(lwtTopic);
         this.emit('device_removed', mac);
       }
       return;
@@ -90,7 +92,9 @@ export class DiscoveryManager extends EventEmitter {
 
     const existing = this.devices.get(mac);
     if (existing) {
+      const oldLwt = buildLwtTopic(existing.config.topicParts);
       existing.config = config;
+      if (oldLwt !== lwtTopic) this.releaseLwt(oldLwt);
       this.emit('device_updated', mac, config);
     } else {
       const online = this.lwtCache.get(lwtTopic) ?? false;
@@ -114,6 +118,13 @@ export class DiscoveryManager extends EventEmitter {
     } catch {
       // Ignore invalid JSON
     }
+  }
+
+  /** Unsubscribe from a custom LWT topic once no discovered device uses it */
+  private releaseLwt(lwtTopic: string): void {
+    if (DEFAULT_LWT.test(lwtTopic)) return;
+    const inUse = [...this.devices.values()].some((d) => buildLwtTopic(d.config.topicParts) === lwtTopic);
+    if (!inUse) this.mqttClient.unsubscribe(lwtTopic);
   }
 
   private handleLwt(lwtTopic: string, payload: string): void {

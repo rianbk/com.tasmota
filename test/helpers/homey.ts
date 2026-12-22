@@ -106,6 +106,7 @@ export async function createTestHomey(appSettings: Record<string, unknown> = { s
     published.push({ topic, payload });
   };
   app.mqttClient.subscribe = () => {};
+  app.mqttClient.unsubscribe = () => {};
   // As if the broker connection came up: the app starts discovery and subscribes
   app.mqttClient.emit('connected');
 
