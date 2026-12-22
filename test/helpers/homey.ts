@@ -9,7 +9,9 @@ import TasmotaMqttApp from '../../app.js';
 import type TasmotaDriverBase from '../../drivers/TasmotaDriverBase.js';
 import type { TasmotaPairDevice } from '../../drivers/TasmotaDriverBase.js';
 import type TasmotaDeviceBase from '../../drivers/TasmotaDeviceBase.js';
-import type { Device, StubHomey, DeviceInit } from './homey-stub.js';
+import type {
+  Device, Driver, StubHomey, DeviceInit,
+} from './homey-stub.js';
 import type { TasmotaFixture } from './fixtures.js';
 
 export interface Published {
@@ -56,8 +58,10 @@ function createStubHomey(settings: Record<string, unknown>): StubHomey {
     },
   });
   const cards = new Map<string, ReturnType<StubHomey['flow']['getActionCard']>>();
+  const drivers: Record<string, Driver> = {};
   return {
     app: undefined as never,
+    drivers: { getDrivers: () => drivers },
     settings: settingsEmitter,
     flow: {
       getActionCard(id) {
@@ -126,6 +130,7 @@ export async function createTestHomey(appSettings: Record<string, unknown> = { s
     async driver(Cls) {
       const driver = new Cls() as TasmotaDriverBase;
       driver.homey = homey as never;
+      homey.drivers.getDrivers()[`driver${Object.keys(homey.drivers.getDrivers()).length}`] = driver as never;
       await driver.onInit();
       return driver as never;
     },

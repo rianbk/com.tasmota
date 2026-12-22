@@ -28,6 +28,8 @@ export interface StubHomey {
   flow: {
     getActionCard(id: string): { id: string; runListener?: (args: never) => Promise<unknown>; registerRunListener(fn: (args: never) => Promise<unknown>): unknown };
   };
+  // eslint-disable-next-line no-use-before-define -- Driver is declared below, as in the SDK
+  drivers: { getDrivers(): Record<string, Driver> };
   setTimeout: typeof setTimeout;
   clearTimeout: typeof clearTimeout;
   setInterval: typeof setInterval;

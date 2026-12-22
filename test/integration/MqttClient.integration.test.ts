@@ -89,4 +89,23 @@ describe('MqttClient (real broker)', () => {
     expect(client.connected).toBe(false);
     broker = await startBroker(); // afterEach closes it
   });
+
+  it('after an unplanned drop, reconnects and gets retained messages again (#95)', async () => {
+    await connect();
+    const lwt = mqtt.connect(`mqtt://127.0.0.1:${broker.port}`);
+    await new Promise((resolve) => {
+      lwt.on('connect', resolve);
+    });
+    await lwt.publishAsync('tele/plug/LWT', 'Online', { retain: true });
+    await lwt.endAsync();
+    client.subscribe('tele/#');
+    await nextEvent(client, 'message');
+
+    const disconnected = nextEvent(client, 'disconnected');
+    broker.disconnect('homey_tasmota_');
+    await disconnected;
+    const again = nextEvent<[string, string]>(client, 'message', 9000);
+    await nextEvent(client, 'connected', 9000); // MqttClient retries every 5 s
+    expect(await again).toEqual(['tele/plug/LWT', 'Online']);
+  }, 15000);
 });
