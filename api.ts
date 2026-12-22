@@ -2,7 +2,7 @@ import mqtt from 'mqtt';
 import type Homey from 'homey/lib/Homey';
 import type TasmotaMqttApp from './app.js';
 
-module.exports = {
+const api = {
   async getMqttStatus({ homey }: { homey: Homey }) {
     const app = homey.app as TasmotaMqttApp;
     if (!app.mqttClient) {
@@ -19,18 +19,32 @@ module.exports = {
     }
   },
 
-  async testMqttConnection({ homey }: { homey: Homey }) {
+  /**
+   * Try to connect to a broker. The settings page posts the values in its form
+   * (what Save would store), so a test checks what the user typed rather than
+   * what was saved before (#89). Without a body, the saved settings are used.
+   */
+  async testMqttConnection({ homey, body }: { homey: Homey; body?: Record<string, unknown> }) {
     const app = homey.app as TasmotaMqttApp;
-    const host = app.homey.settings.get('mqtt_host') as string;
+    const fromForm = body != null && Object.keys(body).length > 0;
+    const value = (key: string): unknown => (fromForm ? body[key] : app.homey.settings.get(key));
+
+    const rawHost = value('mqtt_host');
+    const host = typeof rawHost === 'string' ? rawHost.trim() : '';
     if (!host) {
       return { success: false, message: 'MQTT host not configured' };
     }
 
-    const port = (app.homey.settings.get('mqtt_port') as number) || 1883;
-    const username = app.homey.settings.get('mqtt_username') as string | undefined;
-    const password = app.homey.settings.get('mqtt_password') as string | undefined;
-    const tls = (app.homey.settings.get('mqtt_tls') as boolean) || false;
-    const verifyTls = (app.homey.settings.get('mqtt_verify_tls') as boolean) || false;
+    const rawPort = Number(value('mqtt_port'));
+    const port = Number.isInteger(rawPort) && rawPort >= 1 && rawPort <= 65535 ? rawPort : 1883;
+    const text = (key: string): string | undefined => {
+      const v = value(key);
+      return typeof v === 'string' && v !== '' ? v : undefined;
+    };
+    const username = text('mqtt_username');
+    const password = text('mqtt_password');
+    const tls = value('mqtt_tls') === true;
+    const verifyTls = value('mqtt_verify_tls') === true;
 
     const protocol = tls ? 'mqtts' : 'mqtt';
     const url = `${protocol}://${host}:${port}`;
@@ -41,28 +55,30 @@ module.exports = {
         connectTimeout: 10000,
         clean: true,
         clientId: `homey_tasmota_test_${Math.random().toString(16).slice(2, 10)}`,
-        username: username || undefined,
-        password: password || undefined,
-        rejectUnauthorized: tls ? (verifyTls ?? false) : undefined,
+        username,
+        password,
+        rejectUnauthorized: tls ? verifyTls : undefined,
       });
 
-      // eslint-disable-next-line homey-app/global-timers
-      const timeout = setTimeout(() => {
+      const timeout = app.homey.setTimeout(() => {
         client.end(true);
         resolve({ success: false, message: `Connection timed out after 10 seconds (${host}:${port})` });
       }, 10000);
 
       client.on('connect', () => {
-        clearTimeout(timeout);
+        app.homey.clearTimeout(timeout);
         client.end(true);
         resolve({ success: true });
       });
 
       client.on('error', (err: Error) => {
-        clearTimeout(timeout);
+        app.homey.clearTimeout(timeout);
         client.end(true);
         resolve({ success: false, message: err.message });
       });
     });
   },
 };
+
+export default api;
+module.exports = api;

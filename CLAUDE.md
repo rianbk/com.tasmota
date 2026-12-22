@@ -92,7 +92,7 @@ App metadata lives in `.homeycompose/app.json` — `app.json` in the root is gen
 
 ### API
 
-`api.ts` exposes `GET /mqtt-status` → `{ connected: boolean }`, polled by the settings page.
+`api.ts` exposes `GET /mqtt-status` → `{ connected: boolean }`, polled by the settings page, and `POST /test-mqtt-connection`, which tries the broker settings posted from the settings form (what Save would store), or the saved settings when the body is empty (#89). Tests: `test/integration/Api.integration.test.ts`.
 
 ### Light Capabilities
 
