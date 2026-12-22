@@ -303,6 +303,9 @@ describe('TasmotaSwitchDevice energy per relay (#106)', () => {
     energy(summed(8.21));
     await choose(devices[0], 'on');
     expect(t.commands()).toEqual(['SetOption129 1']);
+    expect(t.homey.notifications.created).toEqual([
+      'Turned on **SetOption129** on the Tasmota device of **Heater**, so each of its relays counts its own energy',
+    ]);
     expect(devices.map((d) => [d.getSetting('per_relay_energy'), d.warning])).toEqual([['on', null], ['on', null]]);
     energy(perChannel([7.667, 0.543]));
     expect(meter(devices)).toEqual([7.667, 0.543]);
@@ -334,6 +337,7 @@ describe('TasmotaSwitchDevice energy per relay (#106)', () => {
     energy(summed(8.21));
     await choose(devices[1], 'off');
     expect(t.commands()).toEqual([]);
+    expect(t.homey.notifications.created).toEqual([]);
     expect(devices.map((d) => [d.getSetting('per_relay_energy'), d.warning])).toEqual([['off', null], ['off', null]]);
     energy(summed(8.5));
     expect(meter(devices)).toEqual([null, null]);
@@ -345,12 +349,14 @@ describe('TasmotaSwitchDevice energy per relay (#106)', () => {
     t.clearPublished();
     await choose(devices[0], 'off');
     expect(t.commands()).toEqual(['SetOption129 0']);
+    expect(t.homey.notifications.created.at(-1)).toContain('Turned off **SetOption129**');
   });
 
   it('follows SetOption129 replies: ON means on, OFF after on means off', async () => {
     const { t, devices } = await pairDual();
     t.receive('stat/tasmota_A1B2CE/RESULT', { SetOption129: 'ON' });
     expect(devices.map((d) => d.getSetting('per_relay_energy'))).toEqual(['on', 'on']);
+    expect(t.homey.notifications.created).toEqual([]); // changed elsewhere: nothing to announce
     t.receive('stat/tasmota_A1B2CE/RESULT', { SetOption129: 'OFF' });
     expect(devices.map((d) => [d.getSetting('per_relay_energy'), d.warning])).toEqual([['off', null], ['off', null]]);
   });

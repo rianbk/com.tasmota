@@ -64,7 +64,7 @@ On a device with several relays and an energy meter on each, Tasmota adds the re
 
 Choose in either relay's settings, under **Energy per relay** (it applies to the whole device):
 
-- **On**: the app sends `SetOption129 1`, and each relay counts its own energy from then on. This also changes what anything else reading the device sees, such as Home Assistant.
+- **On**: the app sends `SetOption129 1`, and each relay counts its own energy from then on, and a note goes in your Homey Timeline. This also changes what anything else reading the device sees, such as Home Assistant.
 - **Off**: nothing changes on the device, and these relays show no energy.
 
 Relays paired with an earlier version of the app keep their energy history and continue from their current value.

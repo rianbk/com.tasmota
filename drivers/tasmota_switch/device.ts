@@ -4,7 +4,7 @@ import { TasmotaDiscoveryPayload, type SensorsPayload } from '../../lib/TasmotaD
 
 type EnergyChoice = 'unset' | 'on' | 'off';
 
-const ENERGY_WARNING = 'Energy isn\'t counted per relay yet: choose in this device\'s settings, under Energy per relay.';
+const ENERGY_WARNING = 'Energy isn\'t counted per relay yet. Choose in this device\'s settings, under Energy per relay (On changes a setting on the device).';
 
 /**
  * Tasmota switch/relay device.
@@ -92,6 +92,15 @@ export default class TasmotaSwitchDevice extends TasmotaDeviceBase {
     if (this.multiChannel) this.sendCommand('SetOption129', '');
   }
 
+  /** Send SetOption129, and say so in the Timeline: the app is changing a setting on the user's device */
+  private changeDevice(perChannel: boolean): void {
+    this.sendCommand('SetOption129', perChannel ? '1' : '0');
+    const excerpt = perChannel
+      ? `Turned on **SetOption129** on the Tasmota device of **${this.getName()}**, so each of its relays counts its own energy`
+      : `Turned off **SetOption129** on the Tasmota device of **${this.getName()}**, so its relays no longer count energy`;
+    this.homey.notifications.createNotification({ excerpt }).catch(this.error);
+  }
+
   override async onSettings(event: {
     oldSettings: Record<string, unknown>;
     newSettings: Record<string, unknown>;
@@ -105,8 +114,8 @@ export default class TasmotaSwitchDevice extends TasmotaDeviceBase {
     if (!changedKeys.includes('per_relay_energy')) return;
 
     const choice = newSettings.per_relay_energy as EnergyChoice;
-    if (choice === 'on') this.sendCommand('SetOption129', '1');
-    else if (oldSettings.per_relay_energy === 'on') this.sendCommand('SetOption129', '0');
+    if (choice === 'on') this.changeDevice(true);
+    else if (oldSettings.per_relay_energy === 'on') this.changeDevice(false);
     this.updateWarning(choice);
     // One choice for the whole device: the other relays follow
     const mac = this.getSetting('mac');

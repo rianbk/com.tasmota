@@ -76,7 +76,7 @@ exports[`Tasmota 8.5.1 dual-relay-energy > pairing and commands 1`] = `
         "measure_voltage": 238,
         "onoff": false,
       },
-      "warning": "Energy isn't counted per relay yet: choose in this device's settings, under Energy per relay.",
+      "warning": "Energy isn't counted per relay yet. Choose in this device's settings, under Energy per relay (On changes a setting on the device).",
     },
     {
       "capabilities": [
@@ -104,7 +104,7 @@ exports[`Tasmota 8.5.1 dual-relay-energy > pairing and commands 1`] = `
         "measure_voltage": 238,
         "onoff": false,
       },
-      "warning": "Energy isn't counted per relay yet: choose in this device's settings, under Energy per relay.",
+      "warning": "Energy isn't counted per relay yet. Choose in this device's settings, under Energy per relay (On changes a setting on the device).",
     },
   ],
 }
@@ -636,7 +636,7 @@ exports[`Tasmota 9.1.0 dual-relay-energy > pairing and commands 1`] = `
         "measure_voltage": 238,
         "onoff": false,
       },
-      "warning": "Energy isn't counted per relay yet: choose in this device's settings, under Energy per relay.",
+      "warning": "Energy isn't counted per relay yet. Choose in this device's settings, under Energy per relay (On changes a setting on the device).",
     },
     {
       "capabilities": [
@@ -664,7 +664,7 @@ exports[`Tasmota 9.1.0 dual-relay-energy > pairing and commands 1`] = `
         "measure_voltage": 238,
         "onoff": false,
       },
-      "warning": "Energy isn't counted per relay yet: choose in this device's settings, under Energy per relay.",
+      "warning": "Energy isn't counted per relay yet. Choose in this device's settings, under Energy per relay (On changes a setting on the device).",
     },
   ],
 }
@@ -1186,7 +1186,7 @@ exports[`Tasmota 16.1.0 dual-relay-energy > pairing and commands 1`] = `
         "measure_voltage": 238,
         "onoff": false,
       },
-      "warning": "Energy isn't counted per relay yet: choose in this device's settings, under Energy per relay.",
+      "warning": "Energy isn't counted per relay yet. Choose in this device's settings, under Energy per relay (On changes a setting on the device).",
     },
     {
       "capabilities": [
@@ -1214,7 +1214,7 @@ exports[`Tasmota 16.1.0 dual-relay-energy > pairing and commands 1`] = `
         "measure_voltage": 238,
         "onoff": false,
       },
-      "warning": "Energy isn't counted per relay yet: choose in this device's settings, under Energy per relay.",
+      "warning": "Energy isn't counted per relay yet. Choose in this device's settings, under Energy per relay (On changes a setting on the device).",
     },
   ],
 }

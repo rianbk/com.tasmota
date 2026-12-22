@@ -28,6 +28,7 @@ export interface StubHomey {
   flow: {
     getActionCard(id: string): { id: string; runListener?: (args: never) => Promise<unknown>; registerRunListener(fn: (args: never) => Promise<unknown>): unknown };
   };
+  notifications: { created: string[]; createNotification(options: { excerpt: string | undefined }): Promise<void> };
   // eslint-disable-next-line no-use-before-define -- Driver is declared below, as in the SDK
   drivers: { getDrivers(): Record<string, Driver> };
   setTimeout: typeof setTimeout;
