@@ -771,7 +771,7 @@
           },
           "children": [
             {
-              "id": "energy_per_relay",
+              "id": "per_relay_energy",
               "type": "dropdown",
               "label": {
                 "en": "Energy per relay"

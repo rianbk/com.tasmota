@@ -12,7 +12,7 @@ const ENERGY_WARNING = 'Energy isn\'t counted per relay yet: choose in this devi
  *
  * On a multi-channel meter (e.g. Shelly 2.5) Tasmota sums energy over the channels unless
  * SetOption129 is on, so each relay only gets meter_power with it on; otherwise it would
- * count the whole device's energy once per relay (#106). The energy_per_relay setting turns
+ * count the whole device's energy once per relay (#106). The per_relay_energy setting turns
  * it on or off; until the user picks one, the device shows a warning.
  */
 export default class TasmotaSwitchDevice extends TasmotaDeviceBase {
@@ -57,7 +57,7 @@ export default class TasmotaSwitchDevice extends TasmotaDeviceBase {
   }
 
   private energyChoice(): EnergyChoice {
-    return (this.getSetting('energy_per_relay') as EnergyChoice | null) ?? 'unset';
+    return (this.getSetting('per_relay_energy') as EnergyChoice | null) ?? 'unset';
   }
 
   /** Record whether this is a multi-channel meter and in which mode, and update the warning */
@@ -72,11 +72,11 @@ export default class TasmotaSwitchDevice extends TasmotaDeviceBase {
     return mode;
   }
 
-  /** Set energy_per_relay as the device reports it, without sending anything */
+  /** Set per_relay_energy as the device reports it, without sending anything */
   setEnergyChoice(choice: EnergyChoice): void {
     if (this.energyChoice() !== choice) {
       this.log(`Energy per relay: ${choice}`);
-      this.setSettings({ energy_per_relay: choice }).catch(this.error);
+      this.setSettings({ per_relay_energy: choice }).catch(this.error);
     }
     this.updateWarning(choice);
   }
@@ -98,15 +98,15 @@ export default class TasmotaSwitchDevice extends TasmotaDeviceBase {
     changedKeys: string[];
   }): Promise<void> {
     const { oldSettings, newSettings, changedKeys } = event;
-    if (changedKeys.includes('energy_per_relay') && !this.multiChannel) {
+    if (changedKeys.includes('per_relay_energy') && !this.multiChannel) {
       throw new Error('Energy per relay is only for devices with several relays and an energy meter on each, such as the Shelly 2.5.');
     }
     await super.onSettings(event);
-    if (!changedKeys.includes('energy_per_relay')) return;
+    if (!changedKeys.includes('per_relay_energy')) return;
 
-    const choice = newSettings.energy_per_relay as EnergyChoice;
+    const choice = newSettings.per_relay_energy as EnergyChoice;
     if (choice === 'on') this.sendCommand('SetOption129', '1');
-    else if (oldSettings.energy_per_relay === 'on') this.sendCommand('SetOption129', '0');
+    else if (oldSettings.per_relay_energy === 'on') this.sendCommand('SetOption129', '0');
     this.updateWarning(choice);
     // One choice for the whole device: the other relays follow
     const mac = this.getSetting('mac');
