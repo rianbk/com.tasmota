@@ -14,6 +14,12 @@
  * - iFan: STATE reports POWER1 and FanSpeed only; FanSpeed +/- wraps 0-3 (xdrv_22_sonoff_ifan.ino).
  * - Shutter: {"Shutter1":{"Position","Direction","Target","Tilt"}} (xdrv_27_shutter.ino).
  * - State command: reply on stat/<t>/RESULT (CmndState, support_command.ino).
+ * - Status command (CmndStatus, support_command.ino): Status 1-11 publish stat/<t>/STATUS<n>,
+ *   Status with no argument publishes stat/<t>/STATUS. Status 0 publishes every section in one
+ *   stat/<t>/STATUS0 from 9.4.0.4 (CHANGELOG), and as separate STATUS, STATUS1 ... STATUS11 before.
+ *   Sections 9 (energy margins), 12 (crash dump) and 13 (shutters) are not modelled.
+ * - GroupTopic: the device also takes commands on the FullTopic with %topic% set to the
+ *   GroupTopic, default "tasmotas" (GetGroupTopic_P, support_tasmota.ino; my_user_config.h).
  * Shutters and fans change instantly; there are no timers.
  */
 import type { TasmotaFixture } from './fixtures.js';
@@ -42,6 +48,20 @@ const CT_MIN = 153;
 const CT_MAX = 500;
 
 type Json = Record<string, unknown>;
+
+/** Default GroupTopic (MQTT_GRPTOPIC, my_user_config.h) */
+export const GROUP_TOPIC = 'tasmotas';
+
+/** Status 0 sends one STATUS0 message from this version on (CHANGELOG 9.4.0.4) */
+const STATUS0_SINCE = [9, 4, 0, 4];
+
+function versionAtLeast(version: string, min: number[]): boolean {
+  const parts = version.split('.').map((n) => Number.parseInt(n, 10) || 0);
+  for (let i = 0; i < min.length; i++) {
+    if ((parts[i] ?? 0) !== min[i]) return (parts[i] ?? 0) > min[i];
+  }
+  return true;
+}
 
 const onOff = (on: boolean) => (on ? 'ON' : 'OFF');
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -119,17 +139,22 @@ export default class SimulatedTasmota {
   }
 
   /** A topic as the firmware builds it from FullTopic (GetTopic_P, support_tasmota.ino) */
-  topicFor(prefix: 'cmnd' | 'stat' | 'tele', suffix: string): string {
+  topicFor(prefix: 'cmnd' | 'stat' | 'tele', suffix: string, deviceTopic = this.topic): string {
     const index = { cmnd: 0, stat: 1, tele: 2 }[prefix];
     let topic = this.config.ft as string;
     if (index === 0 && !topic.includes('%prefix%')) topic += '/%prefix%';
     topic = topic.replaceAll('%prefix%', (this.config.tp as string[])[index])
-      .replaceAll('%topic%', this.topic)
+      .replaceAll('%topic%', deviceTopic)
       .replaceAll('%hostname%', this.config.hn as string)
       .replaceAll('%id%', this.mac)
       .replaceAll('#', '')
       .replaceAll('//', '/');
     return (topic.endsWith('/') ? topic : `${topic}/`) + suffix;
+  }
+
+  /** Commands sent to the GroupTopic (SetOption75 0): the FullTopic with %topic% = GroupTopic */
+  get groupCommandTopic(): string {
+    return this.topicFor('cmnd', '#', GROUP_TOPIC);
   }
 
   private result(payload: Json): SimMessage {
@@ -267,6 +292,8 @@ export default class SimulatedTasmota {
     switch (cmd) {
       case 'state':
         return [this.result(this.state())];
+      case 'status':
+        return this.cmndStatus(arg);
       case 'poweronstate':
         if (/^[0-5]$/.test(arg)) this.powerOnState = Number(arg);
         return [this.result({ PowerOnState: this.powerOnState })];
@@ -320,6 +347,166 @@ export default class SimulatedTasmota {
         return [this.result({ Shutter1: this.shutterJson() })];
       default:
         return [this.result({ Command: 'Unknown' })];
+    }
+  }
+
+  // --- Status (CmndStatus, support_command.ino) ---
+
+  private cmndStatus(arg: string): SimMessage[] {
+    const payload = arg === '' ? -99 : Number(arg);
+    if (!Number.isInteger(payload)) return this.statusSection(-99);
+    if (payload !== 0) return this.statusSection(payload);
+    const sections = [0, 1, 2, 3, 4, 5, 6, 7, 10, 11].flatMap((n) => this.statusSection(n));
+    if (!versionAtLeast(this.version, STATUS0_SINCE)) return sections;
+    // One message: the sections' objects joined ("}{" replaced by ",")
+    const all = Object.assign({}, ...sections.map((m) => JSON.parse(m.payload)));
+    return [{ topic: this.topicFor('stat', 'STATUS0'), payload: JSON.stringify(all) }];
+  }
+
+  /** One section as its own STATUS<n> message; -99 (no argument) is the STATUS section alone */
+  private statusSection(n: number): SimMessage[] {
+    const body = this.statusBody(n === -99 ? 0 : n);
+    if (!body) return [];
+    const suffix = n === 0 || n === -99 ? 'STATUS' : `STATUS${n}`;
+    return [{ topic: this.topicFor('stat', suffix), payload: JSON.stringify(body) }];
+  }
+
+  private statusBody(n: number): Json | null {
+    const now = new Date().toISOString().slice(0, 19);
+    const macColons = this.mac.match(/../g)!.join(':');
+    const friendly = (this.config.fn as (string | null)[]).filter((f) => f !== null);
+    const names = this.isIfan ? friendly.slice(0, 1) : friendly.slice(0, Math.max(1, this.outputs));
+    switch (n) {
+      case 0:
+        return {
+          Status: {
+            Module: 0,
+            DeviceName: this.config.dn,
+            FriendlyName: names,
+            Topic: this.topic,
+            ButtonTopic: '0',
+            Power: this.power.map((p) => (p ? '1' : '0')).reverse().join('') || '0',
+            PowerLock: '0'.repeat(Math.max(1, this.outputs)),
+            PowerOnState: this.powerOnState,
+            LedState: 1,
+            LedMask: 'FFFF',
+            SaveData: 1,
+            SaveState: 1,
+            SwitchTopic: '0',
+            SwitchMode: Array(8).fill(0),
+            ButtonRetain: 0,
+            SwitchRetain: 0,
+            SensorRetain: 0,
+            PowerRetain: 0,
+            InfoRetain: 0,
+            StateRetain: 0,
+            StatusRetain: 0,
+          },
+        };
+      case 1:
+        return {
+          StatusPRM: {
+            Baudrate: 115200,
+            SerialConfig: '8N1',
+            GroupTopic: GROUP_TOPIC,
+            OtaUrl: 'http://ota.tasmota.com/tasmota/release/tasmota.bin.gz',
+            RestartReason: 'Software/System restart',
+            Uptime: this.state().Uptime,
+            StartupUTC: new Date(this.startedAt).toISOString().slice(0, 19),
+            Sleep: 50,
+            CfgHolder: 4617,
+            BootCount: 1,
+            BCResetTime: now,
+            SaveCount: 1,
+          },
+        };
+      case 2:
+        return {
+          StatusFWR: {
+            Version: `${this.config.sw}(release-tasmota)`,
+            BuildDateTime: now,
+            Core: '2_7_8',
+            SDK: '2.2.2-dev(38a443e)',
+            CpuFrequency: 80,
+            Hardware: 'ESP8266EX',
+          },
+        };
+      case 3:
+        return {
+          StatusLOG: {
+            SerialLog: 2,
+            WebLog: 2,
+            MqttLog: 0,
+            SysLog: 0,
+            LogHost: '',
+            LogPort: 514,
+            SSId: ['HomeNet', ''],
+            TelePeriod: 300,
+            Resolution: '558180C0',
+            SetOption: ['00008009', '2805C80001000600003C5A0A192800000000', '00000080', '00006000', '00004000', '00000000'],
+          },
+        };
+      case 4:
+        return {
+          StatusMEM: {
+            ProgramSize: 640,
+            Free: 360,
+            Heap: 25,
+            ProgramFlashSize: 1024,
+            FlashSize: 4096,
+            FlashChipId: '1640EF',
+            FlashFrequency: 40,
+            FlashMode: 'DOUT',
+            Features: ['00000809', '8FDAC787', '04368001', '000000CF', '010013C0', 'C000F989', '00004004', '00001000', '04000020'],
+            Drivers: '1,2,3,4,5,6,7,8,9,10,12,16,18,19,20,21,22,24,26,27,29,30,35,37,45,62',
+            Sensors: '1,2,3,4,5,6',
+          },
+        };
+      case 5:
+        return {
+          StatusNET: {
+            Hostname: this.config.hn,
+            IPAddress: this.config.ip,
+            Gateway: '192.0.2.1',
+            Subnetmask: '255.255.255.0',
+            DNSServer1: '192.0.2.1',
+            DNSServer2: '0.0.0.0',
+            Mac: macColons,
+            Webserver: 2,
+            HTTP_API: 1,
+            WifiConfig: 4,
+            WifiPower: 17.0,
+          },
+        };
+      case 6:
+        // MqttClient: MQTT_CLIENT_ID "DVES_%06X" with the chip id, the last three MAC bytes
+        return {
+          StatusMQT: {
+            MqttHost: 'broker.example',
+            MqttPort: 1883,
+            MqttClientMask: 'DVES_%06X',
+            MqttClient: `DVES_${this.mac.slice(-6)}`,
+            MqttUser: 'DVES_USER',
+            MqttCount: 1,
+            MqttTLS: 0,
+            MAX_PACKET_SIZE: 1200,
+            KEEPALIVE: 30,
+            SOCKET_TIMEOUT: 4,
+          },
+        };
+      case 7:
+        return {
+          StatusTIM: {
+            UTC: now, Local: now, StartDST: '2026-03-29T02:00:00', EndDST: '2026-10-25T03:00:00', Timezone: '+00:00',
+          },
+        };
+      case 8:
+      case 10:
+        return { StatusSNS: this.sensorsDiscovery().sn };
+      case 11:
+        return { StatusSTS: this.state() };
+      default:
+        return null;
     }
   }
 

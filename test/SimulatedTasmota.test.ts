@@ -142,3 +142,44 @@ describe('telemetry', () => {
     expect(sim('dual-relay').sensorTelemetry()).toBeNull();
   });
 });
+
+describe('status (CmndStatus) and GroupTopic', () => {
+  it('Status 0 from 9.4.0.4 is one STATUS0 message with every section', () => {
+    const messages = sim('plug-energy').command('Status', '0');
+    expect(messages.map((m) => m.topic)).toEqual(['stat/tasmota_A1B2C3/STATUS0']);
+    expect(Object.keys(json(messages[0].payload))).toEqual([
+      'Status', 'StatusPRM', 'StatusFWR', 'StatusLOG', 'StatusMEM', 'StatusNET', 'StatusMQT', 'StatusTIM', 'StatusSNS', 'StatusSTS',
+    ]);
+  });
+
+  it('Status 0 before 9.4.0.4 is separate STATUS ... STATUS11 messages', () => {
+    const messages = sim('plug-energy', '9.1.0').command('Status', '0');
+    expect(messages.map((m) => m.topic.split('/').pop())).toEqual([
+      'STATUS', 'STATUS1', 'STATUS2', 'STATUS3', 'STATUS4', 'STATUS5', 'STATUS6', 'STATUS7', 'STATUS10', 'STATUS11',
+    ]);
+  });
+
+  it('reports names, MQTT client id, sensors and state from the device', () => {
+    const all = json(sim('plug-energy').command('Status', '0')[0].payload);
+    expect(all.Status).toMatchObject({ DeviceName: 'Desk Plug', FriendlyName: ['Desk Plug'], Topic: 'tasmota_A1B2C3' });
+    expect(all.StatusPRM.GroupTopic).toBe('tasmotas');
+    expect(all.StatusMQT.MqttClient).toBe('DVES_A1B2C3');
+    expect(all.StatusNET.Mac).toBe('DC:4F:22:A1:B2:C3');
+    expect(all.StatusSNS.ENERGY).toBeDefined();
+    expect(all.StatusSTS.POWER).toBe('OFF');
+  });
+
+  it('one section, or the Status section alone with no argument', () => {
+    const device = sim('dual-relay');
+    expect(device.command('Status', '11').map((m) => m.topic)).toEqual(['stat/tasmota_A1B2C4/STATUS11']);
+    expect(json(device.command('Status', '11')[0].payload).StatusSTS).toMatchObject({ POWER1: 'OFF', POWER2: 'OFF' });
+    expect(device.command('Status', '').map((m) => m.topic)).toEqual(['stat/tasmota_A1B2C4/STATUS']);
+    expect(device.command('Status', '12')).toEqual([]);
+  });
+
+  it('takes group commands on the FullTopic with %topic% set to the GroupTopic', () => {
+    expect(sim('plug-energy').groupCommandTopic).toBe('cmnd/tasmotas/#');
+    expect(sim('plug-custom-topic').groupCommandTopic).toBe('tasmotas/cmnd/#');
+    expect(sim('plug-nested-topic').groupCommandTopic).toBe('home/cmnd/tasmotas/#');
+  });
+});
