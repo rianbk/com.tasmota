@@ -44,7 +44,9 @@
             { "id": "0", "label": { "en": "Off" } },
             { "id": "1", "label": { "en": "On" } },
             { "id": "2", "label": { "en": "Toggle" } },
-            { "id": "3", "label": { "en": "Last state" } }
+            { "id": "3", "label": { "en": "Last state" } },
+            { "id": "4", "label": { "en": "On, then locked" } },
+            { "id": "5", "label": { "en": "On after PulseTime" } }
           ]
         }
       ]

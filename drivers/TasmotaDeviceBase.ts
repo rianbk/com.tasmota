@@ -179,7 +179,7 @@ export default class TasmotaDeviceBase extends Homey.Device {
   }): Promise<void> {
     if (changedKeys.includes('power_on_state')) {
       const val = String(newSettings.power_on_state);
-      if (['0', '1', '2', '3', '4'].includes(val)) {
+      if (['0', '1', '2', '3', '4', '5'].includes(val)) {
         this.sendCommand('PowerOnState', val);
       }
     }
