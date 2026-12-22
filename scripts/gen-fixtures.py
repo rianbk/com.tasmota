@@ -1,0 +1,145 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
+"""Generate the Tasmota discovery fixtures in test/fixtures/tasmota/ (#72).
+
+    uv run scripts/gen-fixtures.py            # rewrite every fixture
+    uv run scripts/gen-fixtures.py OUT_DIR    # write somewhere else (e.g. to diff)
+
+Edit DEVICES or VERSIONS here, regenerate, and review the diff: the fixtures
+are checked in, and tests, pairing snapshots and the simulator read them.
+
+
+Rules follow the firmware source at each tag:
+- v8.5.1: tasmota/xdrv_12_home_assistant.ino (NewHAssDiscovery). rl is 1 (or 2 with SetOption30)
+  for every power device, and rl[0]=1 even with no power devices (maxrl = 1). No ty/if/swn/sho.
+- v9.1.0: tasmota/xdrv_12_home_assistant.ino (HassDiscoveryRelays). rl 1=relay, 2=light, 3=shutter;
+  iFan: relay 1 is the light, 2-4 are 0. Adds ty, if, swn, so 4/82/114.
+- v16.1.0: tasmota/tasmota_xdrv_driver/xdrv_12_discovery.ino. Same rl rules; arrays are 32 long
+  (MAX_RELAYS_SET/MAX_SWITCHES_SET/MAX_KEYS_SET); adds cam, so 117, bat, dslp, sho, sht.
+All published retained at QoS 0 (Tasmota publishes QoS 0 unless built with USE_MQTT_QOS).
+"""
+import json
+import os
+import sys
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'test', 'fixtures', 'tasmota')
+
+DEVICES = {
+    # key: (module, mac, power devices, light subtype, linked, ifan, shutters, sensors sn)
+    'plug-energy': dict(md='Sonoff Pow R2', mac='DC4F22A1B2C3', fn=['Desk Plug'], power=1, lt_st=0, ifan=False, shutters=0,
+                        sn={'Time': '2026-12-22T08:00:00', 'ENERGY': {'TotalStartTime': '2026-01-01T00:00:00', 'Total': 12.345,
+                            'Yesterday': 0.512, 'Today': 0.128, 'Power': 42, 'ApparentPower': 50, 'ReactivePower': 27,
+                            'Factor': 0.84, 'Voltage': 240, 'Current': 0.208}}),
+    'dual-relay': dict(md='Sonoff Dual R2', mac='DC4F22A1B2C4', fn=['Porch', 'Garden'], power=2, lt_st=0, ifan=False, shutters=0,
+                       sn={'Time': '2026-12-22T08:00:00'}),
+    'rgbcw-bulb': dict(md='Sonoff B1', mac='DC4F22A1B2C5', fn=['Lounge Lamp'], power=1, lt_st=5, ifan=False, shutters=0,
+                       sn={'Time': '2026-12-22T08:00:00'}),
+    'shutter': dict(md='Shelly 2.5', mac='DC4F22A1B2C6', fn=['Blind', 'Blind 2'], power=2, lt_st=0, ifan=False, shutters=1,
+                    sn={'Time': '2026-12-22T08:00:00', 'Shutter1': {'Position': 50, 'Direction': 0, 'Target': 50, 'Tilt': 0}}),
+    'ifan03': dict(md='Sonoff iFan03', mac='DC4F22A1B2C7', fn=['Ceiling Fan', 'Tasmota2', 'Tasmota3', 'Tasmota4'], power=4, lt_st=0,
+                   ifan=True, shutters=0, sn={'Time': '2026-12-22T08:00:00'}),
+    # SetOption30 1: relays exposed as lights (#81). 9.1.0/16.1.0 keep rl 1 and report so.30; 8.5.1 sends rl 2
+    'dual-relay-so30': dict(md='Sonoff Dual R2', mac='DC4F22A1B2C9', fn=['Hall Light', 'Stair Light'], power=2, lt_st=0, ifan=False,
+                            shutters=0, so30=True, sn={'Time': '2026-12-22T08:00:00'}),
+    'sensor-bme280': dict(md='Generic', mac='DC4F22A1B2C8', fn=['Bedroom Climate'], power=0, lt_st=0, ifan=False, shutters=0,
+                          sn={'Time': '2026-12-22T08:00:00', 'BME280': {'Temperature': 21.5, 'Humidity': 45.2, 'DewPoint': 9.1,
+                              'Pressure': 1013.2}, 'PressureUnit': 'hPa', 'TempUnit': 'C'}),
+}
+
+VERSIONS = {
+    '8.5.1': dict(source='tasmota/xdrv_12_home_assistant.ino at v8.5.1 (NewHAssDiscovery)', relays=8, switches=8, keys=4),
+    '9.1.0': dict(source='tasmota/xdrv_12_home_assistant.ino at v9.1.0 (HassDiscoveryRelays, NewHAssDiscovery)', relays=8, switches=8, keys=4),
+    '16.1.0': dict(source='tasmota/tasmota_xdrv_driver/xdrv_12_discovery.ino at v16.1.0 (TasDiscoverMessage)', relays=32, switches=32, keys=32),
+}
+
+
+def relay_list(ver, d, n):
+    out = [0] * n
+    if ver == '8.5.1':
+        maxrl = d['power'] if d['power'] else 1  # (!devices_present) ? 1 : devices_present
+        for i in range(min(maxrl, n)):
+            out[i] = 2 if d.get('so30') else 1  # SetOption30: hass_light
+        return out
+    linked = True
+    light_idx = n + 1
+    if d['lt_st'] > 0:
+        light_idx = d['power'] - 1 if linked else d['power'] - 2
+    shutter = [0] * n
+    if d['shutters']:
+        shutter[0] = shutter[1] = 1  # ShutterRelay1 1
+    for i in range(min(d['power'], n)):
+        if shutter[i]:
+            out[i] = 3
+        elif i >= light_idx or (d['ifan'] and i == 0):
+            out[i] = 2
+        elif not d['ifan']:
+            out[i] = 1
+    return out
+
+
+def config(ver, d):
+    v = VERSIONS[ver]
+    topic = 'tasmota_' + d['mac'][-6:]
+    p = {
+        'ip': '192.0.2.' + str(int(d['mac'][-2:], 16) % 200 + 10),
+        'dn': d['fn'][0],
+        # MAX_FRIENDLYNAMES (8) entries; names up to max(devices_present, 1), then null
+        'fn': (d['fn'] if d['power'] else d['fn'][:1]) + [None] * (8 - (len(d['fn']) if d['power'] else 1)),
+        'hn': f"tasmota-{d['mac'][-6:]}-{int(d['mac'][-4:], 16) % 10000:04d}",
+        'mac': d['mac'],
+        'md': d['md'],
+    }
+    if ver != '8.5.1':
+        p['ty'] = 0
+        p['if'] = 1 if d['ifan'] else 0
+    if ver == '16.1.0':
+        p['cam'] = 0
+    p.update({
+        'ofln': 'Offline', 'onln': 'Online', 'state': ['OFF', 'ON', 'TOGGLE', 'HOLD'],
+        'sw': ver, 't': topic, 'ft': '%prefix%/%topic%/', 'tp': ['cmnd', 'stat', 'tele'],
+        'rl': relay_list(ver, d, v['relays']),
+        'swc': [-1] * v['switches'],
+    })
+    if ver != '8.5.1':
+        p['swn'] = [None] * v['switches']
+    p['btn'] = [0] * v['keys']
+    if ver == '8.5.1':
+        p['so'] = {'11': 0, '13': 0, '17': 0, '20': 0, '30': 0, '68': 0, '73': 0, '80': 1 if d['shutters'] else 0}
+    else:
+        p['so'] = {'4': 0, '11': 0, '13': 0, '17': 0, '20': 0, '30': 0, '68': 0, '73': 0, '82': 0, '114': 0}
+        if ver == '16.1.0':
+            p['so']['117'] = 0
+    if d.get('so30'):
+        p['so']['30'] = 1
+    # 8.5.1/9.1.0 send light_controller.isCTRGBLinked() (true by default); 16.1.0 sends it only for lights
+    p['lk'] = 1 if ver != '16.1.0' or d['lt_st'] > 0 else 0
+    p['lt_st'] = d['lt_st']
+    if ver == '16.1.0':
+        p['bat'] = 0
+        p['dslp'] = 0
+        p['sho'] = [0] * d['shutters']
+        p['sht'] = [[0, 0, 0]] * d['shutters']
+    p['ver'] = 1
+    return topic, p
+
+
+for ver, v in VERSIONS.items():
+    os.makedirs(f'{OUT}/{ver}', exist_ok=True)
+    for name, d in DEVICES.items():
+        topic, cfg = config(ver, d)
+        fixture = {
+            'tasmota': ver,
+            'device': d['md'],
+            'source': v['source'],
+            'messages': [
+                {'topic': f"tasmota/discovery/{d['mac']}/config", 'retain': True, 'qos': 0, 'payload': cfg},
+                {'topic': f"tasmota/discovery/{d['mac']}/sensors", 'retain': True, 'qos': 0, 'payload': {'sn': d['sn'], 'ver': 1}},
+                {'topic': f'tele/{topic}/LWT', 'retain': True, 'qos': 0, 'payload': 'Online'},
+            ],
+        }
+        with open(f'{OUT}/{ver}/{name}.json', 'w') as f:
+            json.dump(fixture, f, indent=2)
+            f.write('\n')
+print(f'Wrote {len(VERSIONS) * len(DEVICES)} fixtures to {os.path.normpath(OUT)}')
