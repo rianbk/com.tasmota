@@ -255,7 +255,10 @@
           }
         }
 
-        Homey.api('GET', '/test-mqtt-connection', function(err, result) {
+        // Test what is in the form, not what was saved before (#89)
+        var form = {};
+        mqttFields.forEach(function(field) { form[field] = getFieldValue(field); });
+        Homey.api('POST', '/test-mqtt-connection', form, function(err, result) {
           btn.disabled = false;
           btn.textContent = Homey.__('settings.test_connection');
           if (err || !result) {

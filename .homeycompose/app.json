@@ -67,7 +67,7 @@
       "path": "/mqtt-status"
     },
     "testMqttConnection": {
-      "method": "get",
+      "method": "post",
       "path": "/test-mqtt-connection"
     }
   },
