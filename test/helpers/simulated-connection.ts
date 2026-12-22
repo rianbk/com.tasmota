@@ -1,7 +1,8 @@
 /**
  * Runs a SimulatedTasmota over MQTT the way the firmware does: its own client
  * with a retained "Offline" last will on tele/<t>/LWT, retained discovery and
- * "Online" at connect, replies to cmnd/<t>/#, and periodic tele STATE/SENSOR.
+ * "Online" at connect, replies to cmnd/<t>/# and to the GroupTopic (cmnd/tasmotas/#),
+ * and periodic tele STATE/SENSOR.
  * Used by scripts/simulate-devices.ts and the integration tests.
  */
 import mqtt, { type MqttClient } from 'mqtt';
@@ -65,7 +66,7 @@ export default class SimulatedConnection {
       this.options.log?.(`  ← ${topic} ${payload.toString()}`);
       this.publish(device.command(command, payload.toString())).catch(() => {});
     });
-    await client.subscribeAsync(device.topicFor('cmnd', '#'));
+    await client.subscribeAsync([device.topicFor('cmnd', '#'), device.groupCommandTopic]);
     await this.publish(device.startupMessages());
     if (this.options.telemetryMs) {
       // A script and tests, not the Homey app: no Homey timers here

@@ -33,7 +33,7 @@ Use `run` for the build under test, and `install` to leave the Homey on a known 
 
 ## Simulated devices
 
-`scripts/simulate-devices.ts` runs simulated devices built from the discovery fixtures in `test/fixtures/tasmota/` (the same files the tests use), so the simulator, CI and the firmware source agree. Each device has its own MQTT connection with a Tasmota-style last will, publishes retained discovery and `Online` at start, `tele/STATE` (and `tele/SENSOR` when it has sensors) every 10 s, and answers commands. The behaviour is in `test/helpers/simulated-tasmota.ts`, which cites the firmware source for each payload.
+`scripts/simulate-devices.ts` runs simulated devices built from the discovery fixtures in `test/fixtures/tasmota/` (the same files the tests use), so the simulator, CI and the firmware source agree. Each device has its own MQTT connection with a Tasmota-style last will, publishes retained discovery and `Online` at start, `tele/STATE` (and `tele/SENSOR` when it has sensors) every 10 s, and answers commands, including `Status` (`Status 0` as one `STATUS0` from Tasmota 9.4.0.4, as separate `STATUS` to `STATUS11` before) and commands sent to the default GroupTopic `tasmotas`. The behaviour is in `test/helpers/simulated-tasmota.ts`, which cites the firmware source for each payload.
 
 | Fixture | Friendly names | MAC | Topic | Models |
 |---|---|---|---|---|
