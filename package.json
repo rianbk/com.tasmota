@@ -15,6 +15,7 @@
     "build": "tsc",
     "lint": "eslint --ext .js,.ts --ignore-path .gitignore .",
     "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.test.json",
     "sim": "npx --yes tsx scripts/simulate-devices.ts",
     "sim:clear": "npx --yes tsx scripts/simulate-devices.ts --clear",
     "sim:watch": "npx --yes tsx scripts/simulate-devices.ts --watch"

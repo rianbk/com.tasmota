@@ -7,6 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 npm run build          # Compile TypeScript → .homeybuild/
 npm run lint           # ESLint (.js and .ts files)
+npm run typecheck      # Type-check tests and scripts too (tsconfig.test.json; the build excludes them)
 homey app run          # Deploy to Homey and run (requires Homey CLI)
 homey app validate     # Validate app structure before publishing
 ```

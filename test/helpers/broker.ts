@@ -52,7 +52,9 @@ export async function startBroker(): Promise<TestBroker> {
       }
     },
     disconnect(prefix: string) {
-      for (const [id, client] of Object.entries(broker.clients)) {
+      // Aedes keeps connected clients by id at runtime, but its types don't declare it
+      const { clients } = broker as unknown as { clients: Record<string, { close(): void }> };
+      for (const [id, client] of Object.entries(clients)) {
         if (id.startsWith(prefix)) client.close();
       }
     },
