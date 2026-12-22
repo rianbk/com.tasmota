@@ -44,6 +44,8 @@ Use `run` for the build under test, and `install` to leave the Homey on a known 
 | `ifan03` | Ceiling Fan | `DC4F22A1B2C7` | `tasmota_A1B2C7` | iFan: fan, plus relay 1 as an on/off light |
 | `sensor-bme280` | Bedroom Climate | `DC4F22A1B2C8` | `tasmota_A1B2C8` | BME280 temperature, humidity, pressure |
 | `dual-relay-so30` | Hall Light, Stair Light | `DC4F22A1B2C9` | `tasmota_A1B2C9` | Two relays with `SetOption30 1` (relays as on/off lights) |
+| `relay-dimmer` | Kitchen Fan, Kitchen Light | `DC4F22A1B2CA` | `tasmota_A1B2CA` | A relay plus a dimmer (PWM light on output 2) |
+| `relay-dimmer-so30` | Porch Light, Porch Dimmer | `DC4F22A1B2CB` | `tasmota_A1B2CB` | The same with `SetOption30 1` |
 
 Every fixture exists for each Tasmota version with native discovery (8.5.1, 9.1.0, 16.1.0). When a change needs a new device shape, add a fixture (see `test/fixtures/tasmota/README.md`); the simulator, pairing snapshots and firmware-version tests pick it up.
 

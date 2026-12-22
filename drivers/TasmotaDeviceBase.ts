@@ -54,6 +54,7 @@ export default class TasmotaDeviceBase extends Homey.Device {
 
   /** Update settings (and MQTT routing, if the topic changed) from a discovery message. */
   private async applyDiscovery(config: TasmotaDiscoveryPayload): Promise<void> {
+    await this.onDiscovery(config);
     const changes = config.changedSettings(this.getSettings());
     if (Object.keys(changes).length === 0) return;
 
@@ -72,6 +73,10 @@ export default class TasmotaDeviceBase extends Homey.Device {
       this.requestState();
     }
   }
+
+  /** Called with each discovery message for this device, before settings are synced */
+  // eslint-disable-next-line class-methods-use-this, @typescript-eslint/no-unused-vars, no-empty-function
+  protected async onDiscovery(_config: TasmotaDiscoveryPayload): Promise<void> {}
 
   /** Send a Tasmota command via MQTT */
   protected sendCommand(command: string, payload: string): void {

@@ -187,13 +187,32 @@ export class TasmotaDiscoveryPayload {
   }
 
   /**
+   * 1-based power output of the PWM light (lt_st > 0), or null without one (#86).
+   * Tasmota adds the light after the relays (`Light.device = devices_present`,
+   * xdrv_04_light.ino), so it is the last output; an unlinked RGBW/RGBCW light
+   * (SetOption37, lk 0) takes the last two and is addressed by the first.
+   * Unindexed `Power` is `Power1`, so with relays the light needs `Power<n>`.
+   */
+  get lightPowerIndex(): number | null {
+    if (this.lightSubtype === 0) return null;
+    const outputs = this.relays.filter((r) => r !== RELAY_NONE).length;
+    const unlinked = this.raw.lk === 0 && this.lightSubtype >= LIGHT_RGBW;
+    return Math.max(1, outputs - (unlinked ? 1 : 0));
+  }
+
+  /**
    * 1-based indices of relays that are on/off lights: SetOption30 relays
-   * (rl 1 + so.30; rl 2 on 8.5.1) or an iFan's light. Only when the device has
-   * no PWM light (lt_st 0); with one, lights stay a single device (#81).
+   * (rl 1 + so.30; rl 2 on 8.5.1) or an iFan's light (#81). Outputs of a PWM
+   * light are not relays and are left out (#86).
    */
   get relayLightIndices(): number[] {
-    if (this.lightSubtype > 0) return [];
-    return this.relays.flatMap((_, i) => (this.isLight(i) ? [i + 1] : []));
+    const pwm = this.lightPowerIndex;
+    return this.relays.flatMap((_, i) => (this.isLight(i) && (pwm === null || i + 1 < pwm) ? [i + 1] : []));
+  }
+
+  /** Capabilities for a relay shown as a light: on/off only, Tasmota has no Dimmer for it */
+  getRelayLightCapabilities(): string[] {
+    return ['onoff', ...WIFI_CAPABILITIES];
   }
 
   /** Whether any relay is a plain relay (not a light, shutter, or iFan) */

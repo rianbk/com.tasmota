@@ -1,0 +1,115 @@
+{
+  "tasmota": "9.1.0",
+  "device": "Generic",
+  "source": "tasmota/xdrv_12_home_assistant.ino at v9.1.0 (HassDiscoveryRelays, NewHAssDiscovery)",
+  "messages": [
+    {
+      "topic": "tasmota/discovery/DC4F22A1B2CA/config",
+      "retain": true,
+      "qos": 0,
+      "payload": {
+        "ip": "192.0.2.12",
+        "dn": "Kitchen Fan",
+        "fn": [
+          "Kitchen Fan",
+          "Kitchen Light",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "hn": "tasmota-A1B2CA-5770",
+        "mac": "DC4F22A1B2CA",
+        "md": "Generic",
+        "ty": 0,
+        "if": 0,
+        "ofln": "Offline",
+        "onln": "Online",
+        "state": [
+          "OFF",
+          "ON",
+          "TOGGLE",
+          "HOLD"
+        ],
+        "sw": "9.1.0",
+        "t": "tasmota_A1B2CA",
+        "ft": "%prefix%/%topic%/",
+        "tp": [
+          "cmnd",
+          "stat",
+          "tele"
+        ],
+        "rl": [
+          1,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "swc": [
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "swn": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "btn": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "so": {
+          "4": 0,
+          "11": 0,
+          "13": 0,
+          "17": 0,
+          "20": 0,
+          "30": 0,
+          "68": 0,
+          "73": 0,
+          "82": 0,
+          "114": 0
+        },
+        "lk": 1,
+        "lt_st": 1,
+        "ver": 1
+      }
+    },
+    {
+      "topic": "tasmota/discovery/DC4F22A1B2CA/sensors",
+      "retain": true,
+      "qos": 0,
+      "payload": {
+        "sn": {
+          "Time": "2026-12-22T08:00:00"
+        },
+        "ver": 1
+      }
+    },
+    {
+      "topic": "tele/tasmota_A1B2CA/LWT",
+      "retain": true,
+      "qos": 0,
+      "payload": "Online"
+    }
+  ]
+}

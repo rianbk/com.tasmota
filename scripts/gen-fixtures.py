@@ -43,6 +43,13 @@ DEVICES = {
     # SetOption30 1: relays exposed as lights (#81). 9.1.0/16.1.0 keep rl 1 and report so.30; 8.5.1 sends rl 2
     'dual-relay-so30': dict(md='Sonoff Dual R2', mac='DC4F22A1B2C9', fn=['Hall Light', 'Stair Light'], power=2, lt_st=0, ifan=False,
                             shutters=0, so30=True, sn={'Time': '2026-12-22T08:00:00'}),
+    # A relay plus a PWM light: the light is the last power output (Light.device = devices_present,
+    # xdrv_04_light.ino), so it is Power2, not Power (= Power1, the relay)
+    'relay-dimmer': dict(md='Generic', mac='DC4F22A1B2CA', fn=['Kitchen Fan', 'Kitchen Light'], power=2, lt_st=1, ifan=False,
+                         shutters=0, sn={'Time': '2026-12-22T08:00:00'}),
+    # The same with SetOption30 1: the relay is also a light
+    'relay-dimmer-so30': dict(md='Generic', mac='DC4F22A1B2CB', fn=['Porch Light', 'Porch Dimmer'], power=2, lt_st=1, ifan=False,
+                              shutters=0, so30=True, sn={'Time': '2026-12-22T08:00:00'}),
     'sensor-bme280': dict(md='Generic', mac='DC4F22A1B2C8', fn=['Bedroom Climate'], power=0, lt_st=0, ifan=False, shutters=0,
                           sn={'Time': '2026-12-22T08:00:00', 'BME280': {'Temperature': 21.5, 'Humidity': 45.2, 'DewPoint': 9.1,
                               'Pressure': 1013.2}, 'PressureUnit': 'hPa', 'TempUnit': 'C'}),

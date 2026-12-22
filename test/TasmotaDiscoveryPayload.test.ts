@@ -60,15 +60,37 @@ describe('TasmotaDiscoveryPayload.parse', () => {
   });
 });
 
+describe('lightPowerIndex (#86)', () => {
+  it('is null without a PWM light', () => {
+    expect(new TasmotaDiscoveryPayload(makeRaw({ rl: [RELAY_LIGHT], lt_st: 0 })).lightPowerIndex).toBeNull();
+  });
+
+  it('is 1 for a bulb', () => {
+    expect(new TasmotaDiscoveryPayload(makeRaw({ rl: [RELAY_LIGHT], lt_st: LIGHT_RGBCW })).lightPowerIndex).toBe(1);
+  });
+
+  it('is the last output after relays', () => {
+    const p = new TasmotaDiscoveryPayload(makeRaw({ rl: [RELAY_RELAY, RELAY_RELAY, RELAY_LIGHT, RELAY_NONE], lt_st: 1 }));
+    expect(p.lightPowerIndex).toBe(3);
+  });
+
+  it('is the first of the last two for an unlinked RGBCW light (lk 0)', () => {
+    const p = new TasmotaDiscoveryPayload(makeRaw({
+      rl: [RELAY_RELAY, RELAY_LIGHT, RELAY_LIGHT], lt_st: LIGHT_RGBCW, lk: 0,
+    }));
+    expect(p.lightPowerIndex).toBe(2);
+  });
+});
+
 describe('relayLightIndices (#81)', () => {
   it('lists SetOption30 relays', () => {
     const p = new TasmotaDiscoveryPayload(makeRaw({ rl: [RELAY_RELAY, RELAY_RELAY, RELAY_NONE], lt_st: 0, so: { 30: 1 } }));
     expect(p.relayLightIndices).toEqual([1, 2]);
   });
 
-  it('is empty when the device has a PWM light, so lights stay one device', () => {
+  it('leaves out the PWM light\'s output (#86)', () => {
     const p = new TasmotaDiscoveryPayload(makeRaw({ rl: [RELAY_RELAY, RELAY_LIGHT], lt_st: LIGHT_RGBCW, so: { 30: 1 } }));
-    expect(p.relayLightIndices).toEqual([]);
+    expect(p.relayLightIndices).toEqual([1]);
   });
 
   it('is empty without SetOption30', () => {
