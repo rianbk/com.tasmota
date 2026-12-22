@@ -127,7 +127,7 @@ homey api devices set-capability-value --device-id <id> --capability-id onoff --
 homey api devices get-device --id <id> --jq '.capabilitiesObj.dim.value'
 ```
 
-Use `--jq` to filter: the unfiltered device list is long enough to be cut off. Pairing still needs the web app. `homey api devices delete-device --id <id>` deletes a test device; check the name first with `get-device --id <id> --jq .name`.
+Use `--jq` to filter: the unfiltered device list is long enough to be cut off. Every CLI call checks your account with Athom's cloud before it talks to the Homey on your network, and the cloud rate-limits the account ("Too many requests", which also stops `homey app run` for 15 minutes or more). Don't poll with the CLI every few seconds: check at the moments that matter, or watch the web app. Pairing still needs the web app. `homey api devices delete-device --id <id>` deletes a test device; check the name first with `get-device --id <id> --jq .name`.
 
 ### 5. Clean up
 
