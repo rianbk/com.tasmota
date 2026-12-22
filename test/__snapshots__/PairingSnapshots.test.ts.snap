@@ -47,6 +47,69 @@ exports[`Tasmota 8.5.1 dual-relay > pairing and commands 1`] = `
 }
 `;
 
+exports[`Tasmota 8.5.1 dual-relay-energy > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_power",
+        "meter_power",
+        "measure_voltage",
+        "measure_current",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CE_relay1",
+      "name": "Heater",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "measure_current": 5.08,
+        "measure_power": 1200,
+        "measure_voltage": 238,
+        "meter_power": 8.21,
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_power",
+        "meter_power",
+        "measure_voltage",
+        "measure_current",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CE_relay2",
+      "name": "Towel Rail",
+      "settings": {
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "measure_current": 0.39,
+        "measure_power": 85,
+        "measure_voltage": 238,
+        "meter_power": 8.21,
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
 exports[`Tasmota 8.5.1 dual-relay-so30 > pairing and commands 1`] = `
 {
   "light": [
@@ -216,6 +279,8 @@ exports[`Tasmota 8.5.1 plug-energy > pairing and commands 1`] = `
         "onoff",
         "measure_power",
         "meter_power",
+        "measure_voltage",
+        "measure_current",
         "measure_signal_strength",
         "measure_wifi_percent",
       ],
@@ -230,7 +295,9 @@ exports[`Tasmota 8.5.1 plug-energy > pairing and commands 1`] = `
         "relay_index": 1,
       },
       "valuesAfterSensors": {
+        "measure_current": 0.208,
         "measure_power": 42,
+        "measure_voltage": 240,
         "meter_power": 12.345,
         "onoff": false,
       },
@@ -513,6 +580,69 @@ exports[`Tasmota 9.1.0 dual-relay > pairing and commands 1`] = `
 }
 `;
 
+exports[`Tasmota 9.1.0 dual-relay-energy > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_power",
+        "meter_power",
+        "measure_voltage",
+        "measure_current",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CE_relay1",
+      "name": "Heater",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "measure_current": 5.08,
+        "measure_power": 1200,
+        "measure_voltage": 238,
+        "meter_power": 8.21,
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_power",
+        "meter_power",
+        "measure_voltage",
+        "measure_current",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CE_relay2",
+      "name": "Towel Rail",
+      "settings": {
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "measure_current": 0.39,
+        "measure_power": 85,
+        "measure_voltage": 238,
+        "meter_power": 8.21,
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
 exports[`Tasmota 9.1.0 dual-relay-so30 > pairing and commands 1`] = `
 {
   "light": [
@@ -648,6 +778,8 @@ exports[`Tasmota 9.1.0 plug-energy > pairing and commands 1`] = `
         "onoff",
         "measure_power",
         "meter_power",
+        "measure_voltage",
+        "measure_current",
         "measure_signal_strength",
         "measure_wifi_percent",
       ],
@@ -662,7 +794,9 @@ exports[`Tasmota 9.1.0 plug-energy > pairing and commands 1`] = `
         "relay_index": 1,
       },
       "valuesAfterSensors": {
+        "measure_current": 0.208,
         "measure_power": 42,
+        "measure_voltage": 240,
         "meter_power": 12.345,
         "onoff": false,
       },
@@ -950,6 +1084,69 @@ exports[`Tasmota 16.1.0 dual-relay > pairing and commands 1`] = `
 }
 `;
 
+exports[`Tasmota 16.1.0 dual-relay-energy > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_power",
+        "meter_power",
+        "measure_voltage",
+        "measure_current",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CE_relay1",
+      "name": "Heater",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "measure_current": 5.08,
+        "measure_power": 1200,
+        "measure_voltage": 238,
+        "meter_power": 8.21,
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_power",
+        "meter_power",
+        "measure_voltage",
+        "measure_current",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CE_relay2",
+      "name": "Towel Rail",
+      "settings": {
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "measure_current": 0.39,
+        "measure_power": 85,
+        "measure_voltage": 238,
+        "meter_power": 8.21,
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
 exports[`Tasmota 16.1.0 dual-relay-so30 > pairing and commands 1`] = `
 {
   "light": [
@@ -1085,6 +1282,8 @@ exports[`Tasmota 16.1.0 plug-energy > pairing and commands 1`] = `
         "onoff",
         "measure_power",
         "meter_power",
+        "measure_voltage",
+        "measure_current",
         "measure_signal_strength",
         "measure_wifi_percent",
       ],
@@ -1099,7 +1298,9 @@ exports[`Tasmota 16.1.0 plug-energy > pairing and commands 1`] = `
         "relay_index": 1,
       },
       "valuesAfterSensors": {
+        "measure_current": 0.208,
         "measure_power": 42,
+        "measure_voltage": 240,
         "meter_power": 12.345,
         "onoff": false,
       },

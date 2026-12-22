@@ -73,7 +73,7 @@ Drivers use a two-tier base class hierarchy. The base classes live in `drivers/T
 | Driver | Class | Discovery filter | Key capabilities |
 |--------|-------|------------------|-----------------|
 | `tasmota_light` | light | `hasLight()` (rl=2 or rl=1+so.30) | onoff; dim, light_temperature, light_hue, light_saturation by `lt_st` (`lt_st` 0 = on/off only, Tasmota has no `Dimmer` there) |
-| `tasmota_switch` | socket | `hasRelay()` (rl=1, not light) | onoff; measure_power, meter_power only if sensors discovery has `ENERGY` |
+| `tasmota_switch` | socket | `hasRelay()` (rl=1, not light) | onoff; measure_power, meter_power only if sensors discovery has `ENERGY`; measure_voltage, measure_current when `ENERGY` has them (per-channel arrays go to each relay, per-phase arrays on one relay are left out, #103) |
 | `tasmota_sensor` | sensor | `hasSensorOnly()` (all rl=0) | measure_temperature, measure_humidity, measure_pressure |
 | `tasmota_shutter` | blinds | `hasShutter()` (rl=3) | windowcoverings_set, windowcoverings_state, windowcoverings_tilt_set |
 | `tasmota_fan` | fan | `isIfan` (if>0) | onoff = fan (`FanSpeed 0` / last speed, never `Power1`, which is the iFan's light and pairs via `tasmota_light`), system fan_speed (0–1 ↔ Tasmota FanSpeed 0–3, `lib/FanSpeed.ts`); "Set fan speed to" preset Flow action |

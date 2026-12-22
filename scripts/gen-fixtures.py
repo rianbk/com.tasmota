@@ -57,6 +57,15 @@ DEVICES = {
     # so messages are home/stat/garage/plug/RESULT and so on
     'plug-nested-topic': dict(md='Sonoff Basic', mac='DC4F22A1B2CD', fn=['Shed Plug'], power=1, lt_st=0, ifan=False, shutters=0,
                               t='garage/plug', tp=['home/cmnd', 'home/stat', 'home/tele'], sn={'Time': '2026-12-22T08:00:00'}),
+    # Two relays with a meter per channel (ADE7953, xnrg_07_ade7953.ino): phase_count 2, common voltage
+    # and frequency, so Voltage is a number and Power, Current and the rest are per-channel arrays
+    # (EnergyFmt, xdrv_03_energy.ino); Total, Today and Yesterday are summed (SetOption129 0),
+    # and PowerTotal is added (#103)
+    'dual-relay-energy': dict(md='Shelly 2.5', mac='DC4F22A1B2CE', fn=['Heater', 'Towel Rail'], power=2, lt_st=0, ifan=False,
+                              shutters=0, sn={'Time': '2026-12-22T08:00:00', 'ENERGY': {'TotalStartTime': '2026-01-01T00:00:00',
+                                  'Total': 8.21, 'Yesterday': 1.12, 'Today': 0.64, 'Power': [1200, 85], 'PowerTotal': 1285,
+                                  'ApparentPower': [1210, 92], 'ReactivePower': [155, 35], 'Factor': [0.99, 0.92], 'Frequency': 50,
+                                  'Voltage': 238, 'Current': [5.08, 0.39]}}),
     'sensor-bme280': dict(md='Generic', mac='DC4F22A1B2C8', fn=['Bedroom Climate'], power=0, lt_st=0, ifan=False, shutters=0,
                           sn={'Time': '2026-12-22T08:00:00', 'BME280': {'Temperature': 21.5, 'Humidity': 45.2, 'DewPoint': 9.1,
                               'Pressure': 1013.2}, 'PressureUnit': 'hPa', 'TempUnit': 'C'}),
