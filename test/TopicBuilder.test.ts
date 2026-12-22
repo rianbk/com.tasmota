@@ -88,6 +88,32 @@ describe('custom FullTopic (GetTopic_P, support_tasmota.ino)', () => {
   });
 });
 
+describe('values in topics (#99)', () => {
+  const parts: TopicParts = {
+    ft: '%prefix%/%topic%/', tp: ['home/cmnd', 'home/stat', 'home/tele'], t: 'garage/plug', hn: 'tasmota-plug', mac: 'DC4F22A1B2CD',
+  };
+
+  it('keeps / in prefixes and the Topic, as the firmware allows', () => {
+    expect(buildTopic(parts, PREFIX_CMND, 'Power')).toBe('home/cmnd/garage/plug/Power');
+    expect(buildTopic(parts, PREFIX_STAT, 'RESULT')).toBe('home/stat/garage/plug/RESULT');
+    expect(buildBaseTopic(parts, PREFIX_TELE)).toBe('home/tele/garage/plug/');
+  });
+
+  it('collapses the // a prefix ending in / would leave', () => {
+    expect(buildTopic({ ...parts, tp: ['cmnd/', 'stat/', 'tele/'], t: 'plug' }, PREFIX_STAT, 'RESULT')).toBe('stat/plug/RESULT');
+  });
+
+  it('never lets an MQTT wildcard or null byte through', () => {
+    const hostile: TopicParts = {
+      ft: '%prefix%/%topic%/%hostname%/', tp: ['c+', 's#', 't\0'], t: '#', hn: 'a/+', mac: 'DC4F22A1B2CD',
+    };
+    for (const prefix of [PREFIX_CMND, PREFIX_STAT, PREFIX_TELE]) {
+      expect(buildTopic(hostile, prefix, 'X/#')).not.toMatch(/[+#\0]/);
+    }
+    expect(buildTopic(hostile, PREFIX_STAT, 'X/#')).toBe('s_/_/a__/X__');
+  });
+});
+
 describe('buildLwtTopic', () => {
   it('builds LWT topic on tele prefix', () => {
     expect(buildLwtTopic(defaultParts)).toBe('tele/my_light/LWT');

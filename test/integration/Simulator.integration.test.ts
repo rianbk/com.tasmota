@@ -132,3 +132,33 @@ describe('simulator with a custom FullTopic (real broker, #91)', () => {
     await expect.poll(() => replies).toEqual(['RESULT {"POWER":"ON"}', 'POWER ON']);
   });
 });
+
+describe('simulator with / in its prefixes and Topic (real broker, #99)', () => {
+  it('is discovered online and answers a command on its nested topics', async () => {
+    const broker = await startBroker();
+    const sim = new SimulatedConnection(new SimulatedTasmota(loadFixture('16.1.0', 'plug-nested-topic')), broker.url);
+    await sim.start();
+    const app = new MqttClient();
+    const discovery = new DiscoveryManager(app);
+    const connected = nextEvent(app, 'connected');
+    app.connect({ host: '127.0.0.1', port: broker.port });
+    await connected;
+    discovery.start();
+    try {
+      await expect.poll(() => discovery.getDevice('DC4F22A1B2CD')?.online).toBe(true);
+      const { config } = discovery.getDevice('DC4F22A1B2CD')!;
+      app.subscribe('home/stat/garage/plug/+');
+      await broker.subscribed('home/stat/garage/plug/+');
+      const replies: string[] = [];
+      app.on('message', (topic: string, payload: string) => {
+        if (topic.startsWith('home/stat/garage/plug/')) replies.push(`${topic.split('/').pop()} ${payload}`);
+      });
+      app.publish(config.buildTopic(0, 'Power'), 'ON');
+      await expect.poll(() => replies).toEqual(['RESULT {"POWER":"ON"}', 'POWER ON']);
+    } finally {
+      app.disconnect();
+      await sim.stop();
+      await broker.close();
+    }
+  });
+});

@@ -239,6 +239,33 @@ exports[`Tasmota 8.5.1 plug-energy > pairing and commands 1`] = `
 }
 `;
 
+exports[`Tasmota 8.5.1 plug-nested-topic > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CD",
+      "name": "Shed Plug",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
 exports[`Tasmota 8.5.1 relay-dimmer > pairing and commands 1`] = `
 {
   "switch": [
@@ -637,6 +664,33 @@ exports[`Tasmota 9.1.0 plug-energy > pairing and commands 1`] = `
       "valuesAfterSensors": {
         "measure_power": 42,
         "meter_power": 12.345,
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 9.1.0 plug-nested-topic > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CD",
+      "name": "Shed Plug",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
         "onoff": false,
       },
     },
@@ -1047,6 +1101,33 @@ exports[`Tasmota 16.1.0 plug-energy > pairing and commands 1`] = `
       "valuesAfterSensors": {
         "measure_power": 42,
         "meter_power": 12.345,
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 16.1.0 plug-nested-topic > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CD",
+      "name": "Shed Plug",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
         "onoff": false,
       },
     },

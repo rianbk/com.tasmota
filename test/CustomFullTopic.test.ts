@@ -45,6 +45,26 @@ describe('custom FullTopic', () => {
     expect(dut.device.getCapabilityValue('onoff')).toBe(true);
   });
 
+  it('works with prefixes and a Topic containing / (#99)', async () => {
+    const t = await createTestHomey({ show_offline_devices: false });
+    const subscribe = vi.spyOn(t.app.mqttClient, 'subscribe');
+    const driver = await t.driver(TasmotaSwitchDriver);
+    t.receiveFixture(loadFixture('16.1.0', 'plug-nested-topic'));
+    const candidate = (await driver.onPairListDevices()).find((d) => d.data.id === 'DC4F22A1B2CD')!;
+    expect(candidate.name).toBe('Shed Plug'); // online from home/tele/garage/plug/LWT
+    const device = await t.addDevice(driver, TasmotaSwitchDevice, candidate);
+    expect(subscribe.mock.calls.flat(2)).toEqual(expect.arrayContaining(['home/stat/garage/plug/+', 'home/tele/garage/plug/+']));
+
+    t.receive('home/tele/garage/plug/LWT', 'Online');
+    t.receive('home/stat/garage/plug/RESULT', { POWER: 'ON' });
+    expect(device.getAvailable()).toBe(true);
+    expect(device.getCapabilityValue('onoff')).toBe(true);
+
+    t.clearPublished();
+    await t.setFromUser(device, { onoff: false });
+    expect(t.published).toEqual([{ topic: 'home/cmnd/garage/plug/Power', payload: 'OFF' }]);
+  });
+
   it('ignores messages for another device that only share a segment', async () => {
     const dut = await customTopicSwitch();
     // Before #91 the second segment was taken as the device topic
