@@ -18,6 +18,24 @@ const ENERGY_READINGS: ReadonlyArray<[key: string, capability: string]> = [
   ['Current', 'measure_current'],
 ];
 
+/**
+ * Sensor readings with a Homey system capability (#104): Tasmota JSON key (tasmota/include/i18n.h),
+ * capability, and the factor from Tasmota's unit to Homey's. Readings are nested under the
+ * sensor's name: {"SCD30":{"CarbonDioxide":612,...}}.
+ */
+export const SENSOR_READINGS: ReadonlyArray<{ key: string; capability: string; factor?: number }> = [
+  { key: 'Temperature', capability: 'measure_temperature' },
+  { key: 'Humidity', capability: 'measure_humidity' },
+  { key: 'Pressure', capability: 'measure_pressure' },
+  { key: 'Illuminance', capability: 'measure_luminance' }, // lx (TSL2561, MAX44009, ...)
+  { key: 'CarbonDioxide', capability: 'measure_co2' }, // ppm (SCD30, SCD40, MH-Z19, ...)
+  { key: 'PM1', capability: 'measure_pm1' }, // μg/m³ (PMS5003, SPS30, ...)
+  { key: 'PM2.5', capability: 'measure_pm25' }, // μg/m³ (PMS5003, SDS011, SPS30, ...)
+  { key: 'PM10', capability: 'measure_pm10' }, // μg/m³
+  { key: 'UvIndex', capability: 'measure_ultraviolet' }, // UV index (VEML6070, VEML6075)
+  { key: 'Distance', capability: 'measure_distance', factor: 0.01 }, // cm (SR04, VL53L0X) to m
+];
+
 /** Relay type values */
 export const RELAY_NONE = 0;
 export const RELAY_RELAY = 1;
@@ -357,28 +375,21 @@ export class TasmotaDiscoveryPayload {
    * The `sn` field contains keys like "AM2301": {"Temperature":"","Humidity":""}.
    */
   static getSensorCapabilities(sensors: SensorsPayload | null): string[] {
-    const caps: string[] = [];
-    if (!sensors?.sn) return [...WIFI_CAPABILITIES];
+    return [...TasmotaDiscoveryPayload.sensorReadingCapabilities(sensors), ...WIFI_CAPABILITIES];
+  }
 
-    let hasTemp = false;
-    let hasHumidity = false;
-    let hasPressure = false;
-
-    for (const [key, value] of Object.entries(sensors.sn)) {
-      if (key === 'Time' || key === 'TempUnit' || key === 'PressureUnit') continue;
-      if (typeof value === 'object' && value !== null) {
-        const fields = value as Record<string, unknown>;
-        if ('Temperature' in fields) hasTemp = true;
-        if ('Humidity' in fields) hasHumidity = true;
-        if ('Pressure' in fields) hasPressure = true;
-      }
+  /** Reading capabilities for the readings any sensor in the payload reports, in SENSOR_READINGS order */
+  static sensorReadingCapabilities(sensors: SensorsPayload | null | undefined): string[] {
+    const keys = new Set<string>();
+    for (const name of TasmotaDiscoveryPayload.getSensorKeys(sensors ?? null)) {
+      for (const field of Object.keys(sensors!.sn[name] as Record<string, unknown>)) keys.add(field);
     }
+    return SENSOR_READINGS.filter((r) => keys.has(r.key)).map((r) => r.capability);
+  }
 
-    if (hasTemp) caps.push('measure_temperature');
-    if (hasHumidity) caps.push('measure_humidity');
-    if (hasPressure) caps.push('measure_pressure');
-    caps.push(...WIFI_CAPABILITIES);
-    return caps;
+  /** Reading capabilities a paired sensor device should have but doesn't (paired before #104) */
+  static missingSensorReadingCapabilities(sensors: SensorsPayload | null | undefined, capabilities: string[]): string[] {
+    return TasmotaDiscoveryPayload.sensorReadingCapabilities(sensors).filter((cap) => !capabilities.includes(cap));
   }
 
   /**

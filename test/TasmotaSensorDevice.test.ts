@@ -4,6 +4,7 @@ import {
 import TasmotaSensorDriver from '../drivers/tasmota_sensor/driver.js';
 import TasmotaSensorDevice from '../drivers/tasmota_sensor/device.js';
 import { createDeviceUnderTest } from './helpers/homey.js';
+import { loadFixture } from './helpers/fixtures.js';
 
 /**
  * Tests for TasmotaSensorDevice logic.
@@ -19,6 +20,8 @@ async function createMockDevice(opts?: {
     settings: { sensor_keys: opts?.sensorKeys ?? ['AM2301'] },
   });
   return {
+    t: dut.t,
+    device: dut.device,
     onTasmotaSensor: dut.sensor,
     setCapabilityValueSpy: vi.spyOn(dut.device, 'setCapabilityValue'),
   };
@@ -78,5 +81,39 @@ describe('TasmotaSensorDevice sensor parsing', () => {
     const device = await createMockDevice({ sensorKeys: ['AM2301'] });
     device.onTasmotaSensor({});
     expect(device.setCapabilityValueSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('more sensor readings (#104)', () => {
+  const ALL = ['measure_luminance', 'measure_co2', 'measure_pm1', 'measure_pm25', 'measure_pm10', 'measure_ultraviolet', 'measure_distance'];
+
+  it('maps light level, CO2, particulates and UV as reported, and distance from cm to m', async () => {
+    const device = await createMockDevice({ capabilities: ALL, sensorKeys: ['SCD30', 'PMS5003', 'TSL2561', 'VEML6070', 'SR04'] });
+    device.onTasmotaSensor({
+      SCD30: { CarbonDioxide: 700 },
+      PMS5003: {
+        'CF2.5': 9, PM1: 4, 'PM2.5': 7, PM10: 8,
+      },
+      TSL2561: { Illuminance: 95.5 },
+      VEML6070: { UvIndex: 3.2, UvIndexText: 'Moderate' },
+      SR04: { Distance: 87.6 },
+    });
+    for (const [cap, v] of Object.entries({
+      measure_co2: 700, measure_pm1: 4, measure_pm25: 7, measure_pm10: 8, measure_luminance: 95.5, measure_ultraviolet: 3.2, measure_distance: 0.876,
+    })) expect(device.setCapabilityValueSpy).toHaveBeenCalledWith(cap, v);
+    expect(device.setCapabilityValueSpy).not.toHaveBeenCalledWith('measure_pm25', 9); // CF2.5 is not PM2.5
+  });
+
+  it('a sensor paired before #104 gains the readings its sensors report', async () => {
+    const device = await createMockDevice({ sensorKeys: ['SCD30', 'PMS5003', 'TSL2561', 'VEML6070', 'SR04'] });
+    const settings = (device.device as unknown as { getSettings(): { mac: string; t: string } }).getSettings();
+    const fixture = JSON.parse(JSON.stringify(loadFixture('16.1.0', 'sensor-air'))
+      .replaceAll('DC4F22A1B2CF', settings.mac).replaceAll('tasmota_A1B2CF', settings.t));
+    device.t.receiveFixture(fixture);
+    await new Promise((r) => {
+      setImmediate(r);
+    });
+    expect(device.device.getCapabilities()).toEqual(expect.arrayContaining(ALL));
+    expect(device.device.getCapabilities()).toContain('measure_pressure'); // nothing removed
   });
 });
