@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   describe, it, expect, vi, beforeEach,
 } from 'vitest';
@@ -106,6 +108,27 @@ describe('TasmotaSwitchDevice state sync', () => {
   it('PowerOnState syncs setting', async () => {
     device.onTasmotaState({ PowerOnState: 2 });
     expect(device.setSettingsSpy).toHaveBeenCalledWith({ power_on_state: '2' });
+  });
+
+  it('PowerOnState 5 (on after PulseTime) is sent; values outside 0-5 are not', async () => {
+    const change = (value: string) => device.onSettings({
+      oldSettings: { power_on_state: '3' }, newSettings: { power_on_state: value }, changedKeys: ['power_on_state'],
+    });
+    await change('5');
+    await change('6');
+    expect(device.commands).toEqual([{ command: 'PowerOnState', payload: '5' }]);
+  });
+
+  it('every power-on dropdown offers all of Tasmota\'s PowerOnState values (0-5)', () => {
+    const manifest = JSON.parse(readFileSync(join(__dirname, '..', 'app.json'), 'utf-8')) as {
+      drivers: { id: string; settings?: { children?: { id: string; values?: { id: string }[] }[] }[] }[];
+    };
+    const dropdowns = manifest.drivers.flatMap((d) => (d.settings ?? [])
+      .flatMap((g) => g.children ?? [])
+      .filter((c) => c.id === 'power_on_state')
+      .map((c) => [d.id, c.values?.map((v) => v.id)]));
+    expect(dropdowns.length).toBe(4);
+    for (const [, ids] of dropdowns) expect(ids).toEqual(['0', '1', '2', '3', '4', '5']);
   });
 });
 

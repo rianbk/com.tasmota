@@ -194,6 +194,18 @@
                   "label": {
                     "en": "Last state"
                   }
+                },
+                {
+                  "id": "4",
+                  "label": {
+                    "en": "On, then locked"
+                  }
+                },
+                {
+                  "id": "5",
+                  "label": {
+                    "en": "On after PulseTime"
+                  }
                 }
               ]
             }
@@ -327,6 +339,18 @@
                   "id": "3",
                   "label": {
                     "en": "Last state"
+                  }
+                },
+                {
+                  "id": "4",
+                  "label": {
+                    "en": "On, then locked"
+                  }
+                },
+                {
+                  "id": "5",
+                  "label": {
+                    "en": "On after PulseTime"
                   }
                 }
               ]
@@ -580,6 +604,18 @@
                   "label": {
                     "en": "Last state"
                   }
+                },
+                {
+                  "id": "4",
+                  "label": {
+                    "en": "On, then locked"
+                  }
+                },
+                {
+                  "id": "5",
+                  "label": {
+                    "en": "On after PulseTime"
+                  }
                 }
               ]
             }
@@ -710,6 +746,18 @@
                   "id": "3",
                   "label": {
                     "en": "Last state"
+                  }
+                },
+                {
+                  "id": "4",
+                  "label": {
+                    "en": "On, then locked"
+                  }
+                },
+                {
+                  "id": "5",
+                  "label": {
+                    "en": "On after PulseTime"
                   }
                 }
               ]
