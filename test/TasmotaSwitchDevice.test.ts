@@ -249,3 +249,135 @@ describe('TasmotaSwitchDevice settings', () => {
     expect(device.commands).toEqual([{ command: 'PowerOnState', payload: '0' }]);
   });
 });
+
+describe('TasmotaSwitchDevice energy per relay (#106)', () => {
+  type Dev = TasmotaSwitchDevice & {
+    warning: string | null;
+    getCapabilityValue(c: string): unknown;
+    getSetting(k: string): unknown;
+  };
+  /** Pair both relays of the two-channel meter, optionally as paired before #106 */
+  async function pairDual(capabilityValues?: Record<string, unknown>) {
+    const t = await createTestHomey();
+    t.receiveFixture(loadFixture('16.1.0', 'dual-relay-energy'));
+    const driver = await t.driver(TasmotaSwitchDriver);
+    const devices: Dev[] = [];
+    for (const c of await driver.onPairListDevices()) {
+      devices.push(await t.addDevice(driver, TasmotaSwitchDevice, { ...c, capabilityValues }) as Dev);
+    }
+    t.clearPublished();
+    const energy = (e: object) => t.receive('tele/tasmota_A1B2CE/SENSOR', { ENERGY: { Voltage: 238, ...e } });
+    /** The user picks a choice in one relay's settings: Homey runs onSettings, then saves */
+    const choose = async (d: Dev, choice: string) => {
+      const oldSettings = d.getSettings();
+      const newSettings = { ...oldSettings, energy_per_relay: choice };
+      await d.onSettings({ oldSettings, newSettings, changedKeys: ['energy_per_relay'] });
+      await d.setSettings({ energy_per_relay: choice });
+    };
+    return {
+      t, devices, energy, choose,
+    };
+  }
+  const meter = (devices: Dev[]) => devices.map((d) => d.getCapabilityValue('meter_power'));
+  const summed = (total: number) => ({ Total: total, Power: [1200, 85], PowerTotal: 1285 });
+  const perChannel = (totals: number[]) => ({ Total: totals, Power: [1200, 85] });
+
+  it('summed energy (SetOption129 off) is not given to each relay, and both relays warn', async () => {
+    const { devices, energy } = await pairDual();
+    energy(summed(8.21));
+    expect(meter(devices)).toEqual([null, null]);
+    expect(devices.map((d) => d.getCapabilityValue('measure_power'))).toEqual([1200, 85]);
+    expect(devices.every((d) => d.warning?.includes('Energy per relay'))).toBe(true);
+  });
+
+  it('relays paired before #106 keep their energy and history, and stop counting the device total', async () => {
+    const { devices, energy } = await pairDual({ meter_power: 8.21 });
+    energy(summed(9.5));
+    expect(meter(devices)).toEqual([8.21, 8.21]);
+  });
+
+  it('choosing On sends SetOption129 1, clears both warnings, and each relay counts its own channel', async () => {
+    const {
+      t, devices, energy, choose,
+    } = await pairDual();
+    energy(summed(8.21));
+    await choose(devices[0], 'on');
+    expect(t.commands()).toEqual(['SetOption129 1']);
+    expect(devices.map((d) => [d.getSetting('energy_per_relay'), d.warning])).toEqual([['on', null], ['on', null]]);
+    energy(perChannel([7.667, 0.543]));
+    expect(meter(devices)).toEqual([7.667, 0.543]);
+    energy(perChannel([7.767, 0.543]));
+    expect(meter(devices)).toEqual([7.767, 0.543]);
+  });
+
+  it('turned on elsewhere: relays paired before #106 continue from their value, adding their own increase', async () => {
+    const { devices, energy } = await pairDual({ meter_power: 8.21 });
+    energy(perChannel([7.667, 0.543]));
+    expect(devices.map((d) => [d.getSetting('energy_per_relay'), d.warning])).toEqual([['on', null], ['on', null]]);
+    expect(meter(devices)).toEqual([8.21, 8.21]);
+    energy(perChannel([7.767, 0.553]));
+    expect(meter(devices)).toEqual([8.31, 8.22]);
+  });
+
+  it('a channel counter that goes back (reset) never lowers meter_power', async () => {
+    const { devices, energy } = await pairDual({ meter_power: 8.21 });
+    energy(perChannel([7.667, 0.543]));
+    energy(perChannel([0, 0]));
+    energy(perChannel([0.1, 0]));
+    expect(meter(devices)).toEqual([8.31, 8.21]);
+  });
+
+  it('choosing Off sends nothing, clears both warnings, and leaves energy alone', async () => {
+    const {
+      t, devices, energy, choose,
+    } = await pairDual();
+    energy(summed(8.21));
+    await choose(devices[1], 'off');
+    expect(t.commands()).toEqual([]);
+    expect(devices.map((d) => [d.getSetting('energy_per_relay'), d.warning])).toEqual([['off', null], ['off', null]]);
+    energy(summed(8.5));
+    expect(meter(devices)).toEqual([null, null]);
+  });
+
+  it('choosing Off after On turns SetOption129 back off', async () => {
+    const { t, devices, choose } = await pairDual();
+    await choose(devices[0], 'on');
+    t.clearPublished();
+    await choose(devices[0], 'off');
+    expect(t.commands()).toEqual(['SetOption129 0']);
+  });
+
+  it('follows SetOption129 replies: ON means on, OFF after on means off', async () => {
+    const { t, devices } = await pairDual();
+    t.receive('stat/tasmota_A1B2CE/RESULT', { SetOption129: 'ON' });
+    expect(devices.map((d) => d.getSetting('energy_per_relay'))).toEqual(['on', 'on']);
+    t.receive('stat/tasmota_A1B2CE/RESULT', { SetOption129: 'OFF' });
+    expect(devices.map((d) => [d.getSetting('energy_per_relay'), d.warning])).toEqual([['off', null], ['off', null]]);
+  });
+
+  it('asks for SetOption129 when a multi-channel meter comes online', async () => {
+    const { t } = await pairDual();
+    t.receive('tele/tasmota_A1B2CE/LWT', 'Online');
+    expect(t.commands()).toContain('SetOption129');
+  });
+
+  it('other plugs refuse the setting and never warn', async () => {
+    const dut = await createMockDevice();
+    dut.t.receiveFixture(loadFixture('16.1.0', 'plug-energy'));
+    const d = dut.device as unknown as Dev;
+    expect(d.warning).toBeNull();
+    const oldSettings = d.getSettings();
+    await expect(d.onSettings({ oldSettings, newSettings: { ...oldSettings, energy_per_relay: 'on' }, changedKeys: ['energy_per_relay'] }))
+      .rejects.toThrow('only for devices with several relays');
+    expect(dut.commands).toEqual([]);
+  });
+});
+
+describe('TasmotaSwitchDevice energy before discovery (#106)', () => {
+  it('leaves meter_power alone until discovery says how many relays there are', async () => {
+    const dut = await createMockDevice({ capabilityValues: { meter_power: 5 } });
+    dut.onTasmotaSensor({ ENERGY: { Total: 30.1, Power: [500, 400, 300], PowerTotal: 1200 } });
+    expect((dut.device as unknown as { warning: string | null }).warning).toBeNull();
+    expect(dut.setCapabilityValueSpy).not.toHaveBeenCalledWith('meter_power', expect.anything());
+  });
+});

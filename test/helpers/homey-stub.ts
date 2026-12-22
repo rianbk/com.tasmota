@@ -147,6 +147,16 @@ class Device extends SimpleClass {
     this.capabilityListeners.delete(cap);
   }
 
+  warning: string | null = null;
+
+  async setWarning(message?: string | null): Promise<void> {
+    this.warning = message ?? null;
+  }
+
+  async unsetWarning(): Promise<void> {
+    this.warning = null;
+  }
+
   getStoreValue(key: string): unknown {
     return this.store[key] ?? null;
   }

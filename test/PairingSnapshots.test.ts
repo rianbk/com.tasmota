@@ -129,6 +129,7 @@ describe.each(listFixtures())('Tasmota $version $name', ({ version, name }) => {
           settings: keySettings(candidate.settings),
           commands,
           valuesAfterSensors: values,
+          ...((device as never as { warning: string | null }).warning ? { warning: (device as never as { warning: string }).warning } : {}),
           errors: (device as never as { errors: unknown[] }).errors,
         });
       }

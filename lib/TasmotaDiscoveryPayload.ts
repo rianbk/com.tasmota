@@ -387,6 +387,18 @@ export class TasmotaDiscoveryPayload {
     return SENSOR_READINGS.filter((r) => keys.has(r.key)).map((r) => r.capability);
   }
 
+  /**
+   * How a multi-channel meter (several relays, a reading per channel) reports energy: Total summed
+   * over the channels ('summed', SetOption129 off, the default) or one per channel ('perChannel').
+   * Undefined for any other energy monitor. EnergyFmt, xdrv_03_energy.ino.
+   */
+  static energyMode(energy: Record<string, unknown> | undefined, perRelay: boolean): 'summed' | 'perChannel' | undefined {
+    if (!energy || !perRelay) return undefined;
+    if (Array.isArray(energy.Total)) return 'perChannel';
+    if (Array.isArray(energy.Power) && typeof energy.Total === 'number') return 'summed';
+    return undefined;
+  }
+
   /** Reading capabilities a paired sensor device should have but doesn't (paired before #104) */
   static missingSensorReadingCapabilities(sensors: SensorsPayload | null | undefined, capabilities: string[]): string[] {
     return TasmotaDiscoveryPayload.sensorReadingCapabilities(sensors).filter((cap) => !capabilities.includes(cap));

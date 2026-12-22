@@ -78,6 +78,7 @@ Changes that start on the device rather than in Homey. Type them into the runnin
 | `reconnect <device>` | Boots again: discovery and `Online` | Device comes back |
 | `ip <device> <address>` | Republishes retained discovery with a new IP | The IP setting updates |
 | `firmware <device> <version>` | Republishes retained discovery with a new `sw` | The firmware setting updates |
+| `energy <device> <hours>` | Runs a multi-channel meter's loads for that long and sends SENSOR (Total summed, or per channel after `SetOption129 1`) | With Energy per relay on, each relay's energy rises by its own channel's use only |
 | `list` | Shows each device and whether it is online | |
 
 ## Process

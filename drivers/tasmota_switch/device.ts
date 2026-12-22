@@ -2,14 +2,26 @@ import TasmotaDeviceBase from '../TasmotaDeviceBase.js';
 import type TasmotaMqttApp from '../../app.js';
 import { TasmotaDiscoveryPayload, type SensorsPayload } from '../../lib/TasmotaDiscoveryPayload.js';
 
+type EnergyChoice = 'unset' | 'on' | 'off';
+
+const ENERGY_WARNING = 'Energy isn\'t counted per relay yet: choose in this device\'s settings, under Energy per relay.';
+
 /**
  * Tasmota switch/relay device.
  * Handles on/off power control and optional energy monitoring.
+ *
+ * On a multi-channel meter (e.g. Shelly 2.5) Tasmota sums energy over the channels unless
+ * SetOption129 is on, so each relay only gets meter_power with it on; otherwise it would
+ * count the whole device's energy once per relay (#106). The energy_per_relay setting turns
+ * it on or off; until the user picks one, the device shows a warning.
  */
 export default class TasmotaSwitchDevice extends TasmotaDeviceBase {
   private relayIndex!: number;
   private powerKey!: string;
   private boundOnSensorsDiscovered?: (mac: string, sensors: SensorsPayload) => void;
+  /** Whether this relay is on a multi-channel meter, from discovery or telemetry */
+  private multiChannel = false;
+  private warningShown?: boolean;
 
   async onInit(): Promise<void> {
     await super.onInit();
@@ -28,10 +40,81 @@ export default class TasmotaSwitchDevice extends TasmotaDeviceBase {
     const mac = this.getSetting('mac') as string;
     // Devices paired before #103 lack voltage and current: add them the same way.
     this.boundOnSensorsDiscovered = (discoveredMac: string, sensors: SensorsPayload) => {
-      if (discoveredMac === mac) this.syncEnergyCapabilities(sensors).catch(this.error);
+      if (discoveredMac !== mac) return;
+      this.syncEnergyCapabilities(sensors).catch(this.error);
+      this.noteEnergyMode(this.energyOf(sensors?.sn));
     };
     app.discoveryManager.on('sensors_discovered', this.boundOnSensorsDiscovered);
-    await this.syncEnergyCapabilities(app.discoveryManager.getDevice(mac)?.sensors).catch(this.error);
+    const sensors = app.discoveryManager.getDevice(mac)?.sensors;
+    await this.syncEnergyCapabilities(sensors).catch(this.error);
+    this.noteEnergyMode(this.energyOf(sensors?.sn));
+  }
+
+  // eslint-disable-next-line class-methods-use-this
+  private energyOf(data: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+    const energy = data?.['ENERGY'];
+    return energy && typeof energy === 'object' ? energy as Record<string, unknown> : undefined;
+  }
+
+  private energyChoice(): EnergyChoice {
+    return (this.getSetting('energy_per_relay') as EnergyChoice | null) ?? 'unset';
+  }
+
+  /** Record whether this is a multi-channel meter and in which mode, and update the warning */
+  private noteEnergyMode(energy: Record<string, unknown> | undefined): 'summed' | 'perChannel' | 'unknown' | undefined {
+    const mode = TasmotaDiscoveryPayload.energyMode(energy, this.perRelay());
+    // Until discovery says how many relays there are, a per-phase meter looks like a per-channel one
+    if (mode && !this.discoveryConfig()) return 'unknown';
+    if (mode) this.multiChannel = true;
+    // SetOption129 turned on elsewhere (e.g. the Tasmota console) counts as choosing it
+    if (mode === 'perChannel') this.setEnergyChoice('on');
+    else this.updateWarning();
+    return mode;
+  }
+
+  /** Set energy_per_relay as the device reports it, without sending anything */
+  setEnergyChoice(choice: EnergyChoice): void {
+    if (this.energyChoice() !== choice) {
+      this.log(`Energy per relay: ${choice}`);
+      this.setSettings({ energy_per_relay: choice }).catch(this.error);
+    }
+    this.updateWarning(choice);
+  }
+
+  private updateWarning(choice = this.energyChoice()): void {
+    const show = this.multiChannel && choice === 'unset';
+    if (show === this.warningShown) return;
+    this.warningShown = show;
+    (show ? this.setWarning(ENERGY_WARNING) : this.unsetWarning()).catch(this.error);
+  }
+
+  protected override onOnline(): void {
+    if (this.multiChannel) this.sendCommand('SetOption129', '');
+  }
+
+  override async onSettings(event: {
+    oldSettings: Record<string, unknown>;
+    newSettings: Record<string, unknown>;
+    changedKeys: string[];
+  }): Promise<void> {
+    const { oldSettings, newSettings, changedKeys } = event;
+    if (changedKeys.includes('energy_per_relay') && !this.multiChannel) {
+      throw new Error('Energy per relay is only for devices with several relays and an energy meter on each, such as the Shelly 2.5.');
+    }
+    await super.onSettings(event);
+    if (!changedKeys.includes('energy_per_relay')) return;
+
+    const choice = newSettings.energy_per_relay as EnergyChoice;
+    if (choice === 'on') this.sendCommand('SetOption129', '1');
+    else if (oldSettings.energy_per_relay === 'on') this.sendCommand('SetOption129', '0');
+    this.updateWarning(choice);
+    // One choice for the whole device: the other relays follow
+    const mac = this.getSetting('mac');
+    for (const sibling of this.driver.getDevices()) {
+      if (sibling !== this && sibling instanceof TasmotaSwitchDevice && sibling.getSetting('mac') === mac) {
+        sibling.setEnergyChoice(choice);
+      }
+    }
   }
 
   private async syncEnergyCapabilities(sensors: SensorsPayload | undefined): Promise<void> {
@@ -52,8 +135,12 @@ export default class TasmotaSwitchDevice extends TasmotaDeviceBase {
    * can only be on a multi-relay device, and relay 1 is assumed to be too.
    */
   private perRelay(): boolean {
-    const config = (this.homey.app as TasmotaMqttApp).discoveryManager.getDevice(this.getSetting('mac') as string)?.config;
+    const config = this.discoveryConfig();
     return config ? config.relayCount > 1 : true;
+  }
+
+  private discoveryConfig(): TasmotaDiscoveryPayload | undefined {
+    return (this.homey.app as TasmotaMqttApp).discoveryManager.getDevice(this.getSetting('mac') as string)?.config;
   }
 
   private stopListening(): void {
@@ -81,6 +168,11 @@ export default class TasmotaSwitchDevice extends TasmotaDeviceBase {
     if (power != null) {
       this.setCapabilityValueIfChanged('onoff', power === 'ON');
     }
+
+    // Reply to SetOption129 (a query on coming online, or a change)
+    const perChannel = data['SetOption129'];
+    if (perChannel === 'ON') this.setEnergyChoice('on');
+    else if (perChannel === 'OFF' && this.energyChoice() === 'on') this.setEnergyChoice('off');
   }
 
   protected override onTasmotaSensor(data: Record<string, unknown>): void {
@@ -95,10 +187,30 @@ export default class TasmotaSwitchDevice extends TasmotaDeviceBase {
     };
 
     update('measure_power', value('Power') ?? this.totalPower(energy, perRelay));
-    // Total is summed over channels unless SetOption129 is on, when it is per channel
-    update('meter_power', value('Total'));
+    const mode = this.noteEnergyMode(energy);
+    if (mode === 'perChannel') this.countChannelEnergy(value('Total'));
+    else if (mode === undefined) update('meter_power', value('Total'));
+    // 'summed': the device's total, not this relay's; meter_power waits for SetOption129.
+    // 'unknown': no discovery yet, so it can't tell which; the next telemetry will
     update('measure_voltage', value('Voltage'));
     update('measure_current', value('Current'));
+  }
+
+  /**
+   * meter_power from this channel's Total. It continues from its current value, adding the
+   * channel's increase, so it never drops: before #106 it held the whole device's Total, and
+   * it stays put while SetOption129 is off. A fresh relay starts at the channel's Total.
+   */
+  private countChannelEnergy(total: number | undefined): void {
+    if (total === undefined || !this.hasCapability('meter_power')) return;
+    const last = this.getStoreValue('channel_total') as number | null;
+    const current = this.getCapabilityValue('meter_power') as number | null;
+    if (current === null) this.setCapabilityValueIfChanged('meter_power', total);
+    else if (last !== null && total > last) {
+      this.setCapabilityValueIfChanged('meter_power', Number((current + total - last).toFixed(5)));
+    }
+    // A lower Total (counter reset) is only remembered
+    if (last !== total) this.setStoreValue('channel_total', total).catch(this.error);
   }
 
   /** A single relay on a multi-phase meter: the device's power is the sum of the phases */
