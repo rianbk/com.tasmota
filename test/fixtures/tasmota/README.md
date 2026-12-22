@@ -2,7 +2,7 @@
 
 What a device publishes at startup, for each Tasmota release we test against: the discovery `config` and `sensors` messages and the LWT, with the topic, retain flag and QoS for each. Used by `test/TasmotaFirmwareVersions.test.ts`, `test/PairingSnapshots.test.ts`, `test/integration/` and the device simulator (`npm run sim`, `test/helpers/simulated-tasmota.ts`). Load them with `test/helpers/fixtures.ts`.
 
-Each file is derived from the firmware source at that release tag (the `source` field names the file). Tasmota publishes discovery retained, at QoS 0 unless the firmware is built with `USE_MQTT_QOS`.
+Each file is derived from the firmware source at that release tag (the `source` field names the file). `scripts/gen-fixtures.py` writes them all: edit its `DEVICES` or `VERSIONS`, run `uv run scripts/gen-fixtures.py`, and review the diff. Don't edit the JSON by hand. Tasmota publishes discovery retained, at QoS 0 unless the firmware is built with `USE_MQTT_QOS`.
 
 | Version | Discovery code | What changes |
 |---|---|---|
@@ -20,4 +20,4 @@ The `sensors` payloads are representative `tele/SENSOR` content (the discovery m
 
 ## Adding a version
 
-When a new Tasmota release changes the discovery format (check `CHANGELOG.md` for discovery entries), copy the latest folder, apply the changes from the source, and add the version's expectations to `test/TasmotaFirmwareVersions.test.ts`. Captures from real devices are the best check; strip IP and MAC addresses first, and use 192.0.2.x (documentation) addresses.
+When a new Tasmota release changes the discovery format (check `CHANGELOG.md` for discovery entries), add the version to `VERSIONS` in `scripts/gen-fixtures.py`, apply the changes from the source to its rules, regenerate, and add the version's expectations to `test/TasmotaFirmwareVersions.test.ts`. Captures from real devices are the best check; strip IP and MAC addresses first, and use 192.0.2.x (documentation) addresses.

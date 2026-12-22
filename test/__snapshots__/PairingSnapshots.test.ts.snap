@@ -212,6 +212,105 @@ exports[`Tasmota 8.5.1 plug-energy > pairing and commands 1`] = `
 }
 `;
 
+exports[`Tasmota 8.5.1 relay-dimmer > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CA_relay1",
+      "name": "Kitchen Fan",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CA_relay2",
+      "name": "Kitchen Light",
+      "settings": {
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 8.5.1 relay-dimmer-so30 > pairing and commands 1`] = `
+{
+  "light": [
+    {
+      "capabilities": [
+        "onoff",
+        "dim",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"dim":0.5} → Dimmer 50",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CB",
+      "name": "Porch Dimmer",
+      "settings": {
+        "ct_max": 500,
+        "ct_min": 153,
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "dim": 0.5,
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power1 ON",
+        "{"onoff":false} → Power1 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CB_relay1",
+      "name": "Porch Light",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
 exports[`Tasmota 8.5.1 rgbcw-bulb > pairing and commands 1`] = `
 {
   "switch": [
@@ -491,6 +590,112 @@ exports[`Tasmota 9.1.0 plug-energy > pairing and commands 1`] = `
 }
 `;
 
+exports[`Tasmota 9.1.0 relay-dimmer > pairing and commands 1`] = `
+{
+  "light": [
+    {
+      "capabilities": [
+        "onoff",
+        "dim",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"dim":0.5} → Dimmer 50",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CA",
+      "name": "Kitchen Light",
+      "settings": {
+        "ct_max": 500,
+        "ct_min": 153,
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "dim": 0.5,
+        "onoff": false,
+      },
+    },
+  ],
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CA",
+      "name": "Kitchen Fan",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 9.1.0 relay-dimmer-so30 > pairing and commands 1`] = `
+{
+  "light": [
+    {
+      "capabilities": [
+        "onoff",
+        "dim",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"dim":0.5} → Dimmer 50",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CB",
+      "name": "Porch Dimmer",
+      "settings": {
+        "ct_max": 500,
+        "ct_min": 153,
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "dim": 0.5,
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power1 ON",
+        "{"onoff":false} → Power1 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CB_relay1",
+      "name": "Porch Light",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
 exports[`Tasmota 9.1.0 rgbcw-bulb > pairing and commands 1`] = `
 {
   "light": [
@@ -761,6 +966,112 @@ exports[`Tasmota 16.1.0 plug-energy > pairing and commands 1`] = `
       "valuesAfterSensors": {
         "measure_power": 42,
         "meter_power": 12.345,
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 16.1.0 relay-dimmer > pairing and commands 1`] = `
+{
+  "light": [
+    {
+      "capabilities": [
+        "onoff",
+        "dim",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"dim":0.5} → Dimmer 50",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CA",
+      "name": "Kitchen Light",
+      "settings": {
+        "ct_max": 500,
+        "ct_min": 153,
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "dim": 0.5,
+        "onoff": false,
+      },
+    },
+  ],
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CA",
+      "name": "Kitchen Fan",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 16.1.0 relay-dimmer-so30 > pairing and commands 1`] = `
+{
+  "light": [
+    {
+      "capabilities": [
+        "onoff",
+        "dim",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"dim":0.5} → Dimmer 50",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CB",
+      "name": "Porch Dimmer",
+      "settings": {
+        "ct_max": 500,
+        "ct_min": 153,
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "dim": 0.5,
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power1 ON",
+        "{"onoff":false} → Power1 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CB_relay1",
+      "name": "Porch Light",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
         "onoff": false,
       },
     },

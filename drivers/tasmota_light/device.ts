@@ -1,4 +1,5 @@
 import TasmotaDeviceBase from '../TasmotaDeviceBase.js';
+import type { TasmotaDiscoveryPayload } from '../../lib/TasmotaDiscoveryPayload.js';
 
 /**
  * Tasmota light device.
@@ -64,7 +65,18 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
     }, 500);
   }
 
-  /** Relay this light switches, for SetOption30 relay lights paired one per relay (#81) */
+  /**
+   * A PWM light paired before #86 on a device with relays has no relay_index,
+   * so it sent Power (relay 1). Pick up the light's output from discovery.
+   */
+  protected async onDiscovery(config: TasmotaDiscoveryPayload): Promise<void> {
+    const index = config.lightPowerIndex;
+    if (this.relayIndex !== null || this.getSetting('lt_st') === 0 || index === null || index === 1) return;
+    this.log(`Light is power output ${index}: sending Power${index}`);
+    await this.setSettings({ relay_index: index });
+  }
+
+  /** Power output this light switches: a SetOption30 relay light (#81), or a PWM light after relays (#86) */
   private get relayIndex(): number | null {
     const index = this.getSetting('relay_index');
     return typeof index === 'number' && index >= 1 ? index : null;
