@@ -6,6 +6,7 @@ scripts/
 docs/
 vitest.config.ts
 tsconfig.eslint.json
+tsconfig.test.json
 
 # Repository docs (the App Store uses README.txt)
 README.md

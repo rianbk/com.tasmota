@@ -404,7 +404,7 @@ describe('energy monitor detection (#56)', () => {
 
 describe('discovery refresh (#57)', () => {
   const parse = (overrides: Record<string, unknown> = {}) => TasmotaDiscoveryPayload.parse(JSON.stringify(makeRaw(overrides)))!;
-  const paired = () => ({ ...parse().getBaseSettings(), power_on_state: '3', relay_index: 1 });
+  const paired = (): Record<string, unknown> => ({ ...parse().getBaseSettings(), power_on_state: '3', relay_index: 1 });
 
   it('reports no changes when discovery matches the paired settings', () => {
     expect(parse().changedSettings(paired())).toEqual({});
