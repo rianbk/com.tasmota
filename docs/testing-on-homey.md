@@ -116,6 +116,18 @@ homey app run --remote
 
 Check the log stream for your change's log lines and errors, `npm run sim:watch` for the MQTT commands Homey sends, then the same screens as step 3. For migrations, already-paired devices show the upgrade path. For pairing changes, delete a test device (right-click its tile → Delete) and pair it again.
 
+### Driving capabilities from the CLI
+
+The Homey CLI reads and sets capability values directly, which is quicker than the web app and can reproduce what a Flow does (for example two capabilities changed at once, inside a device's debounce):
+
+```sh
+homey api devices get-devices --jq '[.[] | select(.name=="Lounge Lamp") | {id, onoff: .capabilitiesObj.onoff.value}]'
+homey api devices set-capability-value --device-id <id> --capability-id onoff --value true
+homey api devices get-device --id <id> --jq '.capabilitiesObj.dim.value'
+```
+
+Use `--jq` to filter: the unfiltered device list is long enough to be cut off. Pairing still needs the web app. `homey api devices delete-device --id <id>` deletes a test device; check the name first with `get-device --id <id> --jq .name`.
+
 ### 5. Clean up
 
 1. Delete every test device you paired (right-click tile → Delete).

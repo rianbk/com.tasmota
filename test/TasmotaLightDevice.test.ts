@@ -86,6 +86,38 @@ describe('TasmotaLightDevice capability coupling', () => {
       expect(device.commands).toEqual([{ command: 'Power', payload: 'ON' }]);
     });
 
+    it('turning on and dimming to 0 turns on and disregards dim (#90)', async () => {
+      device.capabilities.onoff = false;
+      device.capabilities.dim = 0.4;
+      vi.useFakeTimers();
+      try {
+        await device.handler({ onoff: true, dim: 0 });
+        expect(device.commands).toEqual([{ command: 'Power', payload: 'ON' }]);
+        vi.advanceTimersByTime(1000);
+        expect(device.commands).toEqual([
+          { command: 'Power', payload: 'ON' },
+          { command: 'Dimmer', payload: '' },
+        ]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('turning on and dimming to 0 with a colour keeps the current brightness (#90)', async () => {
+      device.capabilities.onoff = false;
+      device.capabilities.dim = 0.4;
+      await device.handler({
+        onoff: true, dim: 0, light_hue: 0.5, light_saturation: 1,
+      });
+      expect(device.commands).toContainEqual({ command: 'HSBColor', payload: '180,100,40' });
+      expect(device.commands).not.toContainEqual({ command: 'Power', payload: 'OFF' });
+    });
+
+    it('turning off and dimming to 50% turns off and disregards dim', async () => {
+      await device.handler({ onoff: false, dim: 0.5 });
+      expect(device.commands).toEqual([{ command: 'Power', payload: 'OFF' }]);
+    });
+
     it('turning on with dim sends Power ON then Dimmer', async () => {
       device.capabilities.onoff = false;
       await device.handler({ onoff: true, dim: 0.75 });
