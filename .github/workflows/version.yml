@@ -33,6 +33,10 @@ jobs:
           version: ${{ inputs.version }}
           changelog: ${{ inputs.changelog }}
 
+      # Keep package.json (and its lock) on the app version
+      - name: Update package.json version
+        run: npm version "${{ steps.update_app_version.outputs.version }}" --no-git-tag-version --allow-same-version
+
       - name: Commit & Push
         run: |
           git config --local user.name "github-actions[bot]"
