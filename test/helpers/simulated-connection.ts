@@ -65,7 +65,7 @@ export default class SimulatedConnection {
       this.options.log?.(`  ← ${topic} ${payload.toString()}`);
       this.publish(device.command(command, payload.toString())).catch(() => {});
     });
-    await client.subscribeAsync(`cmnd/${device.topic}/#`);
+    await client.subscribeAsync(device.topicFor('cmnd', '#'));
     await this.publish(device.startupMessages());
     if (this.options.telemetryMs) {
       // A script and tests, not the Homey app: no Homey timers here

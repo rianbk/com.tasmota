@@ -9,6 +9,16 @@ import { DiscoveryManager } from './lib/DiscoveryManager.js';
  */
 export const BROKER_GRACE_MS = 15000;
 
+/** What the app always subscribes to: every device with the default FullTopic and prefixes */
+const GLOBAL_SUBSCRIPTIONS = ['stat/#', 'tele/#'];
+
+/** Whether stat/# or tele/# already delivers messages under this base topic */
+function coveredByGlobal(base: string): boolean {
+  return base.startsWith('stat/') || base.startsWith('tele/');
+}
+
+type MessageHandler = (topic: string, payload: string) => void;
+
 export default class TasmotaMqttApp extends Homey.App {
   mqttClient!: MqttClient;
   discoveryManager!: DiscoveryManager;
@@ -26,9 +36,10 @@ export default class TasmotaMqttApp extends Homey.App {
       // their retained LWT, which the subscriptions below deliver again
       this.cancelBrokerDown();
       this.discoveryManager.start();
-      // Subscribe to stat/tele wildcards for all devices
-      // Default Tasmota ft is "%prefix%/%topic%/" → stat/<topic>/RESULT, tele/<topic>/STATE
-      this.mqttClient.subscribe(['stat/#', 'tele/#']);
+      // stat/# and tele/# cover the default FullTopic "%prefix%/%topic%/";
+      // devices with another FullTopic or prefix get their own (#91)
+      this.mqttClient.subscribe([...GLOBAL_SUBSCRIPTIONS, ...[...this.messageHandlers.keys()]
+        .filter((base) => !coveredByGlobal(base)).map((base) => `${base}+`)]);
     });
 
     this.mqttClient.on('disconnected', () => {
@@ -98,34 +109,40 @@ export default class TasmotaMqttApp extends Homey.App {
   }
 
   /**
-   * Route stat/tele messages to the matching paired device.
-   * Devices register themselves via `registerMessageHandler`.
+   * Route stat/tele messages to paired devices. Devices register the base
+   * topics they publish under (`stat/<t>/`, `tele/<t>/` by default, from each
+   * device's FullTopic), and a message goes to the handlers of its topic
+   * without the last level. Several devices can share one (multi-relay).
    */
-  // eslint-disable-next-line no-spaced-func, func-call-spacing
-  private messageHandlers = new Map<string, Set<(topic: string, payload: string) => void>>();
+  private messageHandlers = new Map<string, Set<MessageHandler>>();
 
-  registerMessageHandler(deviceTopic: string, handler: (topic: string, payload: string) => void): void {
-    if (!this.messageHandlers.has(deviceTopic)) {
-      this.messageHandlers.set(deviceTopic, new Set());
+  registerMessageHandler(baseTopics: string[], handler: MessageHandler): void {
+    for (const base of new Set(baseTopics)) {
+      let handlers = this.messageHandlers.get(base);
+      if (!handlers) {
+        handlers = new Set();
+        this.messageHandlers.set(base, handlers);
+        if (!coveredByGlobal(base)) this.mqttClient.subscribe(`${base}+`);
+      }
+      handlers.add(handler);
     }
-    this.messageHandlers.get(deviceTopic)!.add(handler);
   }
 
-  unregisterMessageHandler(deviceTopic: string, handler: (topic: string, payload: string) => void): void {
-    const handlers = this.messageHandlers.get(deviceTopic);
-    if (handlers) {
+  unregisterMessageHandler(baseTopics: string[], handler: MessageHandler): void {
+    for (const base of new Set(baseTopics)) {
+      const handlers = this.messageHandlers.get(base);
+      if (!handlers) continue;
       handlers.delete(handler);
       if (handlers.size === 0) {
-        this.messageHandlers.delete(deviceTopic);
+        this.messageHandlers.delete(base);
+        if (!coveredByGlobal(base)) this.mqttClient.unsubscribe(`${base}+`);
       }
     }
   }
 
   private routeMessage(topic: string, payload: string): void {
-    const parts = topic.split('/');
-    if (parts.length < 3) return;
-    const deviceTopic = parts[1];
-    const handlers = this.messageHandlers.get(deviceTopic);
+    const base = topic.slice(0, topic.lastIndexOf('/') + 1);
+    const handlers = this.messageHandlers.get(base);
     if (handlers) {
       for (const handler of handlers) {
         handler(topic, payload);

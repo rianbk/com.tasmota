@@ -2,10 +2,12 @@
  * Constructs MQTT topics from Tasmota discovery config fields.
  *
  * Full topic template (`ft`) uses placeholders:
- *   %prefix% → tp[prefixIndex]
- *   %topic%  → t
+ *   %prefix%   → tp[prefixIndex]
+ *   %topic%    → t
  *   %hostname% → hn
- *   %id%     → last 6 chars of mac
+ *   %id%       → the full 12-character MAC (NetworkUniqueId)
+ *
+ * Follows GetTopic_P in tasmota/tasmota_support/support_tasmota.ino (v16.1.0).
  */
 
 export interface TopicParts {
@@ -17,7 +19,7 @@ export interface TopicParts {
   t: string;
   /** Hostname (optional, for %hostname% replacement) */
   hn?: string;
-  /** MAC address (for %id% replacement — uses last 6 chars) */
+  /** MAC address (for %id%: the whole MAC, without colons) */
   mac?: string;
 }
 
@@ -39,15 +41,29 @@ function sanitizeTopicSegment(value: string): string {
 
 export function buildTopic(parts: TopicParts, prefixIndex: number, command: string): string {
   let topic = parts.ft;
-  topic = topic.replace('%prefix%', sanitizeTopicSegment(parts.tp[prefixIndex]));
-  topic = topic.replace('%topic%', sanitizeTopicSegment(parts.t));
+  // Tasmota needs the prefix in command topics (to avoid loops), so it adds it
+  // when the FullTopic has none
+  if (prefixIndex === PREFIX_CMND && !topic.includes('%prefix%')) topic += '/%prefix%';
+  topic = topic.replaceAll('%prefix%', sanitizeTopicSegment(parts.tp[prefixIndex]));
+  topic = topic.replaceAll('%topic%', sanitizeTopicSegment(parts.t));
   if (parts.hn != null) {
-    topic = topic.replace('%hostname%', sanitizeTopicSegment(parts.hn));
+    topic = topic.replaceAll('%hostname%', sanitizeTopicSegment(parts.hn));
   }
   if (parts.mac != null) {
-    topic = topic.replace('%id%', sanitizeTopicSegment(parts.mac.slice(-6)));
+    topic = topic.replaceAll('%id%', sanitizeTopicSegment(parts.mac.replace(/:/g, '')));
   }
+  topic = topic.replaceAll('#', '').replaceAll('//', '/');
+  if (!topic.endsWith('/')) topic += '/';
   return topic + sanitizeTopicSegment(command);
+}
+
+/**
+ * The topic a device publishes under for a prefix, up to and including the
+ * last slash: `stat/my_light/` for the default FullTopic. Each message is this
+ * plus one level (RESULT, STATE, LWT, POWER1 ...).
+ */
+export function buildBaseTopic(parts: TopicParts, prefixIndex: number): string {
+  return buildTopic(parts, prefixIndex, '');
 }
 
 /**

@@ -181,6 +181,33 @@ exports[`Tasmota 8.5.1 ifan03 > pairing and commands 1`] = `
 }
 `;
 
+exports[`Tasmota 8.5.1 plug-custom-topic > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CC",
+      "name": "Garage Plug",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
 exports[`Tasmota 8.5.1 plug-energy > pairing and commands 1`] = `
 {
   "switch": [
@@ -550,6 +577,33 @@ exports[`Tasmota 9.1.0 ifan03 > pairing and commands 1`] = `
       "settings": {
         "ct_max": 500,
         "ct_min": 153,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 9.1.0 plug-custom-topic > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CC",
+      "name": "Garage Plug",
+      "settings": {
+        "relay_index": 1,
       },
       "valuesAfterSensors": {
         "onoff": false,
@@ -933,6 +987,33 @@ exports[`Tasmota 16.1.0 ifan03 > pairing and commands 1`] = `
       "settings": {
         "ct_max": 500,
         "ct_min": 153,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 16.1.0 plug-custom-topic > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CC",
+      "name": "Garage Plug",
+      "settings": {
+        "relay_index": 1,
       },
       "valuesAfterSensors": {
         "onoff": false,

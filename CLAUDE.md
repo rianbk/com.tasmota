@@ -55,10 +55,10 @@ Tasmota Device ←→ MQTT Broker ←→ MqttClient ←→ App (router) ←→ D
                                DiscoveryManager (pairing)
 ```
 
-- **`app.ts`** — Entry point. Connects to MQTT, subscribes to `stat/#` and `tele/#`, and routes incoming messages to paired devices by matching the topic's second segment (e.g., `stat/<device_topic>/RESULT`).
+- **`app.ts`** — Entry point. Connects to MQTT, subscribes to `stat/#` and `tele/#`, and routes incoming messages to paired devices by base topic: the topic up to its last `/` (`stat/<t>/` for `stat/<t>/RESULT`). Each device registers its stat and tele base topics, built from its FullTopic (`ft`); the app subscribes to `<base>+` for any not under `stat/` or `tele/` (custom FullTopic or prefixes, #91), and again on every connect.
 - **`lib/MqttClient.ts`** — Thin EventEmitter wrapper around `mqtt.js`. Handles connect/reconnect/TLS.
-- **`lib/DiscoveryManager.ts`** — Subscribes to `tasmota/discovery/#` and `tele/+/LWT`. Caches discovered devices by MAC for the pairing UI. Already uses an arrow function for `onMessage`, so no `.bind(this)` needed.
-- **`lib/TopicBuilder.ts`** — Constructs MQTT topics from Tasmota's `%prefix%/%topic%/` template format with three prefixes: cmnd (0), stat (1), tele (2).
+- **`lib/DiscoveryManager.ts`** — Subscribes to `tasmota/discovery/#` and `tele/+/LWT`, plus the LWT topic of each discovered device outside that pattern; online state is keyed by LWT topic. Caches discovered devices by MAC for the pairing UI. Already uses an arrow function for `onMessage`, so no `.bind(this)` needed.
+- **`lib/TopicBuilder.ts`** — Constructs MQTT topics from the device's FullTopic as the firmware does (`GetTopic_P`): `%prefix%`, `%topic%`, `%hostname%`, `%id%` (whole MAC), `#` removed, `//` collapsed, trailing `/` added, and `%prefix%` appended to command topics when the FullTopic has none. Prefixes: cmnd (0), stat (1), tele (2).
 - **`lib/TasmotaDiscoveryPayload.ts`** — Parses discovery JSON. Determines device type from `rl` (relay types: 0=none, 1=relay, 2=light, 3=shutter), `lt_st` (light subtype: 1=dimmer, 2=CW, 3=RGB, 4=RGBW, 5=RGBCW), and `if` (iFan flag). Provides capability getters for each device type.
 
 ### Driver Pattern

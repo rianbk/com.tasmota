@@ -46,6 +46,7 @@ Use `run` for the build under test, and `install` to leave the Homey on a known 
 | `dual-relay-so30` | Hall Light, Stair Light | `DC4F22A1B2C9` | `tasmota_A1B2C9` | Two relays with `SetOption30 1` (relays as on/off lights) |
 | `relay-dimmer` | Kitchen Fan, Kitchen Light | `DC4F22A1B2CA` | `tasmota_A1B2CA` | A relay plus a dimmer (PWM light on output 2) |
 | `relay-dimmer-so30` | Porch Light, Porch Dimmer | `DC4F22A1B2CB` | `tasmota_A1B2CB` | The same with `SetOption30 1` |
+| `plug-custom-topic` | Garage Plug | `DC4F22A1B2CC` | `tasmota_A1B2CC` | Relay with FullTopic `%topic%/%prefix%/`: messages on `tasmota_A1B2CC/stat/...`, outside `stat/#` and `tele/#` |
 
 Every fixture exists for each Tasmota version with native discovery (8.5.1, 9.1.0, 16.1.0). When a change needs a new device shape, add a fixture (see `test/fixtures/tasmota/README.md`); the simulator, pairing snapshots and firmware-version tests pick it up.
 
@@ -126,7 +127,7 @@ homey api devices set-capability-value --device-id <id> --capability-id onoff --
 homey api devices get-device --id <id> --jq '.capabilitiesObj.dim.value'
 ```
 
-Use `--jq` to filter: the unfiltered device list is long enough to be cut off. Pairing still needs the web app. `homey api devices delete-device --id <id>` deletes a test device; check the name first with `get-device --id <id> --jq .name`.
+Use `--jq` to filter: the unfiltered device list is long enough to be cut off. Every CLI call checks your account with Athom's cloud before it talks to the Homey on your network, and the cloud rate-limits the account ("Too many requests", which also stops `homey app run` for 15 minutes or more). Don't poll with the CLI every few seconds: check at the moments that matter, or watch the web app. Pairing still needs the web app. `homey api devices delete-device --id <id>` deletes a test device; check the name first with `get-device --id <id> --jq .name`.
 
 ### 5. Clean up
 

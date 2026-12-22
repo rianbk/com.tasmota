@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  buildTopic, buildLwtTopic, PREFIX_CMND, PREFIX_STAT, PREFIX_TELE, type TopicParts,
+  buildTopic, buildLwtTopic, buildBaseTopic, PREFIX_CMND, PREFIX_STAT, PREFIX_TELE, type TopicParts,
 } from '../lib/TopicBuilder.js';
 
 const defaultParts: TopicParts = {
@@ -32,14 +32,14 @@ describe('buildTopic', () => {
     expect(buildTopic(parts, PREFIX_CMND, 'POWER')).toBe('cmnd/tasmota-ABCD/POWER');
   });
 
-  it('replaces %id% with last 6 chars of MAC', () => {
+  it('replaces %id% with the whole MAC, as NetworkUniqueId does', () => {
     const parts: TopicParts = {
       ft: '%prefix%/%id%/',
       tp: ['cmnd', 'stat', 'tele'],
       t: 'unused',
       mac: 'AABBCCDDEEFF',
     };
-    expect(buildTopic(parts, PREFIX_CMND, 'POWER')).toBe('cmnd/DDEEFF/POWER');
+    expect(buildTopic(parts, PREFIX_CMND, 'POWER')).toBe('cmnd/AABBCCDDEEFF/POWER');
   });
 
   it('handles custom prefix names', () => {
@@ -49,6 +49,42 @@ describe('buildTopic', () => {
       t: 'device1',
     };
     expect(buildTopic(parts, PREFIX_TELE, 'LWT')).toBe('telemetry/device1/LWT');
+  });
+});
+
+describe('custom FullTopic (GetTopic_P, support_tasmota.ino)', () => {
+  const parts = (ft: string): TopicParts => ({
+    ft, tp: ['cmnd', 'stat', 'tele'], t: 'plug', hn: 'tasmota-plug', mac: 'DC4F22A1B2CC',
+  });
+
+  it.each([
+    ['%topic%/%prefix%/', 'plug/stat/RESULT', 'plug/tele/LWT', 'plug/cmnd/POWER'],
+    ['home/%prefix%/%topic%/', 'home/stat/plug/RESULT', 'home/tele/plug/LWT', 'home/cmnd/plug/POWER'],
+    ['%prefix%/top_floor/bathroom/%topic%/', 'stat/top_floor/bathroom/plug/RESULT', 'tele/top_floor/bathroom/plug/LWT', 'cmnd/top_floor/bathroom/plug/POWER'],
+    ['tasmota/%id%/%prefix%', 'tasmota/DC4F22A1B2CC/stat/RESULT', 'tasmota/DC4F22A1B2CC/tele/LWT', 'tasmota/DC4F22A1B2CC/cmnd/POWER'],
+  ])('%s', (ft, stat, tele, cmnd) => {
+    expect(buildTopic(parts(ft), PREFIX_STAT, 'RESULT')).toBe(stat);
+    expect(buildTopic(parts(ft), PREFIX_TELE, 'LWT')).toBe(tele);
+    expect(buildTopic(parts(ft), PREFIX_CMND, 'POWER')).toBe(cmnd);
+  });
+
+  it('adds the prefix to command topics when the FullTopic has none', () => {
+    expect(buildTopic(parts('home/%topic%/'), PREFIX_CMND, 'POWER')).toBe('home/plug/cmnd/POWER');
+    expect(buildTopic(parts('home/%topic%/'), PREFIX_STAT, 'RESULT')).toBe('home/plug/RESULT');
+  });
+
+  it('adds the trailing slash, drops # and collapses //', () => {
+    expect(buildTopic(parts('home/%prefix%/%topic%'), PREFIX_STAT, 'RESULT')).toBe('home/stat/plug/RESULT');
+    expect(buildTopic(parts('home#/%prefix%//%topic%/'), PREFIX_STAT, 'RESULT')).toBe('home/stat/plug/RESULT');
+  });
+
+  it('replaces every occurrence of a token, as Arduino String.replace does', () => {
+    expect(buildTopic(parts('%topic%/%prefix%/%topic%/'), PREFIX_STAT, 'RESULT')).toBe('plug/stat/plug/RESULT');
+  });
+
+  it('buildBaseTopic is the topic without the last level', () => {
+    expect(buildBaseTopic(parts('%topic%/%prefix%/'), PREFIX_TELE)).toBe('plug/tele/');
+    expect(buildBaseTopic(defaultParts, PREFIX_STAT)).toBe('stat/my_light/');
   });
 });
 
