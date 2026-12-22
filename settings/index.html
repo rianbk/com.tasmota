@@ -10,6 +10,7 @@
     .mqtt-error-detail { color: #e74c3c; font-size: 12px; margin-top: 4px; margin-bottom: 4px; font-family: monospace; display: none; }
     .mqtt-hint { color: #666; font-size: 12px; margin-top: 4px; display: none; }
     .test-raw-error { color: #999; font-size: 11px; font-family: monospace; margin-top: 2px; }
+    .form-hint { color: #666; font-size: 12px; margin-top: 4px; }
     .field-error { color: #e74c3c; font-size: 12px; margin-top: 4px; display: none; }
     input.invalid { border-color: #e74c3c; }
   </style>
@@ -62,6 +63,7 @@
           <span class="homey-form-checkbox-checkmark"></span>
           <span class="homey-form-checkbox-text" data-i18n="settings.mqtt_verify_tls">Verify TLS certificate</span>
         </label>
+        <div class="form-hint" data-i18n="settings.mqtt_verify_tls_hint">Untick if your broker uses a self-signed certificate.</div>
       </div>
     </fieldset>
 
@@ -147,6 +149,17 @@
             savedValues[field] = value;
           }
         });
+      });
+
+      // Turning TLS on for the first time also ticks "Verify TLS certificate",
+      // so new TLS setups check the broker's certificate (untick it for a
+      // self-signed one). Setups that already use TLS keep their saved choice.
+      var verifyEl = document.getElementById('mqtt_verify_tls');
+      var verifyTouched = false;
+      verifyEl.addEventListener('change', function() { verifyTouched = true; });
+      document.getElementById('mqtt_tls').addEventListener('change', function(e) {
+        if (verifyTouched || savedValues.mqtt_tls) return;
+        verifyEl.checked = e.target.checked;
       });
 
       function getFieldValue(field) {

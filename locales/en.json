@@ -11,6 +11,7 @@
     "mqtt_password": "Password",
     "mqtt_tls": "Enable TLS",
     "mqtt_verify_tls": "Verify TLS certificate",
+    "mqtt_verify_tls_hint": "Untick if your broker uses a self-signed certificate.",
     "show_offline_devices": "Show offline devices during pairing",
     "title": "MQTT Settings",
     "section_connection": "Connection",
