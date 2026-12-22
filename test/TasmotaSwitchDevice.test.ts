@@ -5,7 +5,7 @@ import {
 } from 'vitest';
 import TasmotaSwitchDriver from '../drivers/tasmota_switch/driver.js';
 import TasmotaSwitchDevice from '../drivers/tasmota_switch/device.js';
-import { createDeviceUnderTest, createTestHomey } from './helpers/homey.js';
+import { BASE_DEVICE_SETTINGS, createDeviceUnderTest, createTestHomey } from './helpers/homey.js';
 import { loadFixture } from './helpers/fixtures.js';
 
 /**
@@ -385,5 +385,28 @@ describe('TasmotaSwitchDevice energy before discovery (#106)', () => {
     dut.onTasmotaSensor({ ENERGY: { Total: 30.1, Power: [500, 400, 300], PowerTotal: 1200 } });
     expect((dut.device as unknown as { warning: string | null }).warning).toBeNull();
     expect(dut.setCapabilityValueSpy).not.toHaveBeenCalledWith('meter_power', expect.anything());
+  });
+});
+
+describe('many paired devices (#109)', () => {
+  it('adds more than ten devices without a MaxListenersExceededWarning', async () => {
+    const warnings = vi.spyOn(process, 'emitWarning');
+    const t = await createTestHomey();
+    const driver = await t.driver(TasmotaSwitchDriver);
+    for (let i = 0; i < 12; i++) {
+      const mac = `AABBCCDDEE${i.toString(16).padStart(2, '0').toUpperCase()}`;
+      await t.addDevice(driver, TasmotaSwitchDevice, {
+        name: `Plug ${i}`,
+        data: { id: mac },
+        settings: {
+          ...BASE_DEVICE_SETTINGS, mac, t: `tasmota_plug${i}`, relay_index: 1,
+        },
+        capabilities: ['onoff'],
+      });
+    }
+    expect(t.app.discoveryManager.listenerCount('device_discovered')).toBeGreaterThan(10);
+    expect(warnings.mock.calls.filter(([w]) => String(w).includes('MaxListeners')
+      || (w as Error)?.name === 'MaxListenersExceededWarning')).toEqual([]);
+    warnings.mockRestore();
   });
 });
