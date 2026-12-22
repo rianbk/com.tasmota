@@ -79,6 +79,11 @@ export class MqttClient extends EventEmitter {
     this.client.subscribe(topic);
   }
 
+  unsubscribe(topic: string | string[]): void {
+    if (!this.client) return;
+    this.client.unsubscribe(topic);
+  }
+
   publish(topic: string, payload: string, opts?: { retain?: boolean; qos?: 0 | 1 | 2 }): void {
     if (!this.client) return;
     this.client.publish(topic, payload, {

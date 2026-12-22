@@ -118,10 +118,18 @@ export default class SimulatedTasmota {
     return this.outputs > 1 ? `POWER${index}` : 'POWER';
   }
 
-  private topicFor(prefix: 'cmnd' | 'stat' | 'tele', suffix: string): string {
-    return (this.config.ft as string)
-      .replace('%prefix%', prefix)
-      .replace('%topic%', this.topic) + suffix;
+  /** A topic as the firmware builds it from FullTopic (GetTopic_P, support_tasmota.ino) */
+  topicFor(prefix: 'cmnd' | 'stat' | 'tele', suffix: string): string {
+    const index = { cmnd: 0, stat: 1, tele: 2 }[prefix];
+    let topic = this.config.ft as string;
+    if (index === 0 && !topic.includes('%prefix%')) topic += '/%prefix%';
+    topic = topic.replaceAll('%prefix%', (this.config.tp as string[])[index])
+      .replaceAll('%topic%', this.topic)
+      .replaceAll('%hostname%', this.config.hn as string)
+      .replaceAll('%id%', this.mac)
+      .replaceAll('#', '')
+      .replaceAll('//', '/');
+    return (topic.endsWith('/') ? topic : `${topic}/`) + suffix;
   }
 
   private result(payload: Json): SimMessage {

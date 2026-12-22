@@ -91,21 +91,30 @@ function selectDevices(): SimDevice[] {
   });
 }
 
-/** [mac, topic] of every device the simulator can run, plus the legacy ones */
-function allDeviceIds(): string[][] {
-  const ids = new Map<string, string>(LEGACY.map(([mac, topic]) => [mac, topic]));
+interface DeviceTopics {
+  mac: string;
+  lwt: string;
+  /** Wildcards for --watch: commands and stat replies */
+  watch: string[];
+}
+
+/** Topics of every device the simulator can run, from each fixture's FullTopic, plus the legacy ones */
+function allDeviceIds(): DeviceTopics[] {
+  const ids = new Map<string, DeviceTopics>(LEGACY.map(([mac, topic]) => [mac, {
+    mac, lwt: `tele/${topic}/LWT`, watch: [`cmnd/${topic}/#`, `stat/${topic}/#`],
+  }]));
   for (const { version, name } of listFixtures()) {
     const device = new SimulatedTasmota(loadFixture(version, name));
-    ids.set(device.mac, device.topic);
+    ids.set(device.mac, { mac: device.mac, lwt: device.lwtTopic, watch: [device.topicFor('cmnd', '#'), device.topicFor('stat', '#')] });
   }
-  return [...ids];
+  return [...ids.values()];
 }
 
 async function clearRetained(): Promise<void> {
   const client = await mqtt.connectAsync(brokerUrl);
   const ids = allDeviceIds();
-  for (const [mac, topic] of ids) {
-    for (const t of [`tasmota/discovery/${mac}/config`, `tasmota/discovery/${mac}/sensors`, `tele/${topic}/LWT`]) {
+  for (const { mac, lwt } of ids) {
+    for (const t of [`tasmota/discovery/${mac}/config`, `tasmota/discovery/${mac}/sensors`, lwt]) {
       await client.publishAsync(t, '', { retain: true, qos: 1 });
     }
   }
@@ -115,7 +124,7 @@ async function clearRetained(): Promise<void> {
 
 async function watch(): Promise<void> {
   const client = await mqtt.connectAsync(brokerUrl);
-  const topics = allDeviceIds().flatMap(([, topic]) => [`cmnd/${topic}/#`, `stat/${topic}/#`, `tele/${topic}/LWT`]);
+  const topics = allDeviceIds().flatMap(({ lwt, watch }) => [...watch, lwt]);
   await client.subscribeAsync([...topics, CONTROL_TOPIC]);
   client.on('message', (topic, payload) => console.log(`${new Date().toISOString()} ${topic} ${payload.toString().slice(0, 300)}`));
   console.log('Watching simulated device topics (cmnd, stat, LWT) and scenarios. Ctrl+C to stop.');

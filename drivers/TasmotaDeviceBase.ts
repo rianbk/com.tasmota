@@ -2,7 +2,7 @@ import Homey from 'homey';
 import type TasmotaMqttApp from '../app.js';
 import { TasmotaDiscoveryPayload } from '../lib/TasmotaDiscoveryPayload.js';
 import {
-  buildTopic, type TopicParts, PREFIX_CMND, PREFIX_TELE,
+  buildTopic, buildBaseTopic, type TopicParts, PREFIX_CMND, PREFIX_STAT, PREFIX_TELE,
 } from '../lib/TopicBuilder.js';
 
 /**
@@ -26,14 +26,12 @@ export default class TasmotaDeviceBase extends Homey.Device {
 
     this.boundHandleMessage = this.handleMessage.bind(this);
     const app = this.homey.app as TasmotaMqttApp;
-    app.registerMessageHandler(settings.t, this.boundHandleMessage);
+    // The app subscribes where stat/# and tele/# don't cover these, and the
+    // retained LWT then tells us whether the device is online
+    app.registerMessageHandler(this.baseTopics(), this.boundHandleMessage);
 
     // Start unavailable until we hear from the device via LWT or state response
     await this.setUnavailable('Waiting for device...');
-
-    // Subscribe to this device's LWT topic (retained, so we get current status immediately)
-    const lwtTopic = buildTopic(this.topicParts, PREFIX_TELE, 'LWT');
-    app.mqttClient.subscribe(lwtTopic);
 
     // Request current state — if device is online it will respond and LWT will mark it available
     this.requestState();
@@ -64,12 +62,11 @@ export default class TasmotaDeviceBase extends Homey.Device {
     if (TasmotaDiscoveryPayload.changesTopic(changes)) {
       const app = this.homey.app as TasmotaMqttApp;
       const settings = this.getSettings();
-      app.unregisterMessageHandler(this.topicParts.t, this.boundHandleMessage);
+      app.unregisterMessageHandler(this.baseTopics(), this.boundHandleMessage);
       this.topicParts = {
         ft: settings.ft, tp: settings.tp, t: settings.t, hn: settings.hn, mac: settings.mac,
       };
-      app.registerMessageHandler(settings.t, this.boundHandleMessage);
-      app.mqttClient.subscribe(buildTopic(this.topicParts, PREFIX_TELE, 'LWT'));
+      app.registerMessageHandler(this.baseTopics(), this.boundHandleMessage);
       this.requestState();
     }
   }
@@ -77,6 +74,11 @@ export default class TasmotaDeviceBase extends Homey.Device {
   /** Called with each discovery message for this device, before settings are synced */
   // eslint-disable-next-line class-methods-use-this, @typescript-eslint/no-unused-vars, no-empty-function
   protected async onDiscovery(_config: TasmotaDiscoveryPayload): Promise<void> {}
+
+  /** The topics this device publishes under, from its FullTopic (stat and tele) */
+  private baseTopics(): string[] {
+    return [buildBaseTopic(this.topicParts, PREFIX_STAT), buildBaseTopic(this.topicParts, PREFIX_TELE)];
+  }
 
   /** Send a Tasmota command via MQTT */
   protected sendCommand(command: string, payload: string): void {
@@ -93,12 +95,8 @@ export default class TasmotaDeviceBase extends Homey.Device {
 
   /** Handle an incoming MQTT message routed to this device */
   private handleMessage(topic: string, payload: string): void {
-    // Determine suffix after the device topic
-    const deviceTopic = this.topicParts.t;
-    const idx = topic.indexOf(`/${deviceTopic}/`);
-    if (idx === -1) return;
-
-    const suffix = topic.slice(idx + deviceTopic.length + 2); // +2 for surrounding slashes
+    // The app routes by base topic, so the suffix is the last level
+    const suffix = topic.slice(topic.lastIndexOf('/') + 1);
 
     // LWT handling
     if (suffix === 'LWT') {
@@ -197,7 +195,7 @@ export default class TasmotaDeviceBase extends Homey.Device {
 
   private cleanup(): void {
     const app = this.homey.app as TasmotaMqttApp;
-    app.unregisterMessageHandler(this.topicParts.t, this.boundHandleMessage);
+    app.unregisterMessageHandler(this.baseTopics(), this.boundHandleMessage);
     if (this.boundOnDiscovery) {
       app.discoveryManager.off('device_discovered', this.boundOnDiscovery);
       app.discoveryManager.off('device_updated', this.boundOnDiscovery);

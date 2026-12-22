@@ -32,7 +32,7 @@ export interface TestHomey {
   app: TasmotaMqttApp;
   /** Everything the app published, in order */
   published: Published[];
-  /** Commands sent to devices (cmnd/... topics) as `Command payload` strings, in order */
+  /** Commands sent to devices (topics with a cmnd level) as `Command payload` strings, in order */
   commands(): string[];
   clearPublished(): void;
   /** Deliver an MQTT message to the app, as if it came from the broker */
@@ -118,7 +118,7 @@ export async function createTestHomey(appSettings: Record<string, unknown> = { s
     app,
     published,
     commands: () => published
-      .filter((p) => p.topic.startsWith('cmnd/'))
+      .filter((p) => p.topic.split('/').includes('cmnd')) // any FullTopic (#91)
       .map((p) => `${p.topic.split('/').pop()} ${p.payload}`.trimEnd()),
     clearPublished: () => {
       published.length = 0;
@@ -217,7 +217,7 @@ export async function createDeviceUnderTest<T extends TasmotaDeviceBase>(
     device,
     get commands() {
       return t.published
-        .filter((p) => p.topic.startsWith('cmnd/'))
+        .filter((p) => p.topic.split('/').includes('cmnd')) // any FullTopic (#91)
         .map((p) => ({ command: prefixOf(p.topic), payload: p.payload }));
     },
     state: (data) => t.receive(`stat/${settings.t}/RESULT`, data),

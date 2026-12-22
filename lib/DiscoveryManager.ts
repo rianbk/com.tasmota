@@ -1,6 +1,7 @@
 import { EventEmitter } from 'events';
 import { MqttClient } from './MqttClient.js';
 import { TasmotaDiscoveryPayload, type SensorsPayload } from './TasmotaDiscoveryPayload.js';
+import { buildLwtTopic } from './TopicBuilder.js';
 
 export interface DiscoveredDevice {
   config: TasmotaDiscoveryPayload;
@@ -10,8 +11,9 @@ export interface DiscoveredDevice {
 
 const DISCOVERY_TOPIC = 'tasmota/discovery/#';
 const DISCOVERY_PREFIX = 'tasmota/discovery/';
+/** LWT of every device with the default FullTopic and prefixes; others are subscribed to one by one (#91) */
 const LWT_TOPIC = 'tele/+/LWT';
-const LWT_PREFIX = 'tele/';
+const DEFAULT_LWT = /^tele\/[^/]+\/LWT$/;
 const LWT_SUFFIX = '/LWT';
 
 /**
@@ -19,6 +21,7 @@ const LWT_SUFFIX = '/LWT';
  */
 export class DiscoveryManager extends EventEmitter {
   private devices = new Map<string, DiscoveredDevice>();
+  /** Online state by LWT topic, kept for devices whose discovery hasn't arrived yet */
   private lwtCache = new Map<string, boolean>();
   private mqttClient: MqttClient;
   private started = false;
@@ -55,10 +58,8 @@ export class DiscoveryManager extends EventEmitter {
       } else if (messageType === 'sensors') {
         this.handleSensors(mac, payload);
       }
-    } else if (topic.startsWith(LWT_PREFIX) && topic.endsWith(LWT_SUFFIX)) {
-      // Topic format: tele/<device_topic>/LWT
-      const deviceTopic = topic.slice(LWT_PREFIX.length, -LWT_SUFFIX.length);
-      this.handleLwt(deviceTopic, payload);
+    } else if (topic.endsWith(LWT_SUFFIX)) {
+      this.handleLwt(topic, payload);
     }
   };
 
@@ -67,7 +68,7 @@ export class DiscoveryManager extends EventEmitter {
     if (!payload || payload.trim() === '') {
       if (this.devices.has(mac)) {
         const removed = this.devices.get(mac)!;
-        this.lwtCache.delete(removed.config.topic);
+        this.lwtCache.delete(buildLwtTopic(removed.config.topicParts));
         this.devices.delete(mac);
         this.emit('device_removed', mac);
       }
@@ -82,12 +83,17 @@ export class DiscoveryManager extends EventEmitter {
       return;
     }
 
+    // A device whose FullTopic or tele prefix isn't the default publishes its
+    // LWT outside tele/+/LWT: subscribe to it (retained, so it arrives now)
+    const lwtTopic = buildLwtTopic(config.topicParts);
+    if (!DEFAULT_LWT.test(lwtTopic)) this.mqttClient.subscribe(lwtTopic);
+
     const existing = this.devices.get(mac);
     if (existing) {
       existing.config = config;
       this.emit('device_updated', mac, config);
     } else {
-      const online = this.lwtCache.get(config.topic) ?? false;
+      const online = this.lwtCache.get(lwtTopic) ?? false;
       this.devices.set(mac, { config, online });
       this.emit('device_discovered', mac, config);
     }
@@ -110,11 +116,11 @@ export class DiscoveryManager extends EventEmitter {
     }
   }
 
-  private handleLwt(deviceTopic: string, payload: string): void {
+  private handleLwt(lwtTopic: string, payload: string): void {
     const isOnline = payload.trim().toLowerCase() === 'online';
-    this.lwtCache.set(deviceTopic, isOnline);
+    this.lwtCache.set(lwtTopic, isOnline);
     for (const [mac, entry] of this.devices) {
-      if (entry.config.topic === deviceTopic) {
+      if (buildLwtTopic(entry.config.topicParts) === lwtTopic) {
         entry.online = isOnline;
         this.emit('device_lwt', mac, isOnline);
         break;

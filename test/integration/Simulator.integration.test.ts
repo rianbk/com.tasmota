@@ -88,3 +88,47 @@ describe('simulator (real broker)', () => {
     await expect.poll(() => sim.connected, { timeout: 3000 }).toBe(true);
   });
 });
+
+describe('simulator with a custom FullTopic (real broker, #91)', () => {
+  let broker: TestBroker;
+  let app: MqttClient;
+  let discovery: DiscoveryManager;
+  let sim: SimulatedConnection;
+
+  beforeEach(async () => {
+    broker = await startBroker();
+    sim = new SimulatedConnection(new SimulatedTasmota(loadFixture('16.1.0', 'plug-custom-topic')), broker.url);
+    await sim.start();
+    app = new MqttClient();
+    discovery = new DiscoveryManager(app);
+    const connected = nextEvent(app, 'connected');
+    app.connect({ host: '127.0.0.1', port: broker.port });
+    await connected;
+    discovery.start();
+  });
+
+  afterEach(async () => {
+    app.disconnect();
+    await sim.stop();
+    await broker.close();
+  });
+
+  it('is discovered online from its LWT outside tele/+/LWT', async () => {
+    await expect.poll(() => discovery.getDevice('DC4F22A1B2CC')?.online).toBe(true);
+    sim.drop();
+    await expect.poll(() => discovery.getDevice('DC4F22A1B2CC')?.online).toBe(false);
+  });
+
+  it('answers a command on the topics its FullTopic gives', async () => {
+    const config = (await expect.poll(() => discovery.getDevice('DC4F22A1B2CC')).toBeTruthy(), discovery.getDevice('DC4F22A1B2CC')!.config);
+    app.subscribe('tasmota_A1B2CC/stat/+');
+    await broker.subscribed('tasmota_A1B2CC/stat/+');
+    const replies: string[] = [];
+    app.on('message', (topic: string, payload: string) => {
+      if (topic.startsWith('tasmota_A1B2CC/stat/')) replies.push(`${topic.split('/').pop()} ${payload}`);
+    });
+    expect(config.buildTopic(0, 'Power')).toBe('tasmota_A1B2CC/cmnd/Power');
+    app.publish(config.buildTopic(0, 'Power'), 'ON');
+    await expect.poll(() => replies).toEqual(['RESULT {"POWER":"ON"}', 'POWER ON']);
+  });
+});

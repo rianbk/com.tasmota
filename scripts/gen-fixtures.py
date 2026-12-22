@@ -50,6 +50,9 @@ DEVICES = {
     # The same with SetOption30 1: the relay is also a light
     'relay-dimmer-so30': dict(md='Generic', mac='DC4F22A1B2CB', fn=['Porch Light', 'Porch Dimmer'], power=2, lt_st=1, ifan=False,
                               shutters=0, so30=True, sn={'Time': '2026-12-22T08:00:00'}),
+    # A custom FullTopic (#91): messages are <topic>/stat/RESULT, <topic>/tele/LWT, outside stat/# and tele/#
+    'plug-custom-topic': dict(md='Sonoff Basic', mac='DC4F22A1B2CC', fn=['Garage Plug'], power=1, lt_st=0, ifan=False, shutters=0,
+                              ft='%topic%/%prefix%/', sn={'Time': '2026-12-22T08:00:00'}),
     'sensor-bme280': dict(md='Generic', mac='DC4F22A1B2C8', fn=['Bedroom Climate'], power=0, lt_st=0, ifan=False, shutters=0,
                           sn={'Time': '2026-12-22T08:00:00', 'BME280': {'Temperature': 21.5, 'Humidity': 45.2, 'DewPoint': 9.1,
                               'Pressure': 1013.2}, 'PressureUnit': 'hPa', 'TempUnit': 'C'}),
@@ -105,7 +108,7 @@ def config(ver, d):
         p['cam'] = 0
     p.update({
         'ofln': 'Offline', 'onln': 'Online', 'state': ['OFF', 'ON', 'TOGGLE', 'HOLD'],
-        'sw': ver, 't': topic, 'ft': '%prefix%/%topic%/', 'tp': ['cmnd', 'stat', 'tele'],
+        'sw': ver, 't': topic, 'ft': d.get('ft', '%prefix%/%topic%/'), 'tp': ['cmnd', 'stat', 'tele'],
         'rl': relay_list(ver, d, v['relays']),
         'swc': [-1] * v['switches'],
     })
@@ -143,7 +146,7 @@ for ver, v in VERSIONS.items():
             'messages': [
                 {'topic': f"tasmota/discovery/{d['mac']}/config", 'retain': True, 'qos': 0, 'payload': cfg},
                 {'topic': f"tasmota/discovery/{d['mac']}/sensors", 'retain': True, 'qos': 0, 'payload': {'sn': d['sn'], 'ver': 1}},
-                {'topic': f'tele/{topic}/LWT', 'retain': True, 'qos': 0, 'payload': 'Online'},
+                {'topic': cfg['ft'].replace('%prefix%', 'tele').replace('%topic%', topic) + 'LWT', 'retain': True, 'qos': 0, 'payload': 'Online'},
             ],
         }
         with open(f'{OUT}/{ver}/{name}.json', 'w') as f:
