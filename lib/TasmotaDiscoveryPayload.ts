@@ -12,6 +12,11 @@ export const LIGHT_RGBCW = 5;
 /** WiFi monitoring capabilities shared by all device types */
 const WIFI_CAPABILITIES = ['measure_signal_strength', 'measure_wifi_percent'];
 const POWER_CAPABILITIES = ['measure_power', 'meter_power'];
+/** ENERGY readings with a Homey system capability, beyond power (#103) */
+const ENERGY_READINGS: ReadonlyArray<[key: string, capability: string]> = [
+  ['Voltage', 'measure_voltage'],
+  ['Current', 'measure_current'],
+];
 
 /** Relay type values */
 export const RELAY_NONE = 0;
@@ -270,7 +275,46 @@ export class TasmotaDiscoveryPayload {
    */
   getRelayCapabilities(sensors?: SensorsPayload | null): string[] {
     const power = TasmotaDiscoveryPayload.hasEnergyMonitor(sensors) === false ? [] : POWER_CAPABILITIES;
-    return ['onoff', ...power, ...WIFI_CAPABILITIES];
+    const readings = TasmotaDiscoveryPayload.energyReadingCapabilities(sensors, this.relayCount > 1);
+    return ['onoff', ...power, ...readings, ...WIFI_CAPABILITIES];
+  }
+
+  /**
+   * Voltage and current capabilities for the readings in the sensors discovery's ENERGY (#103).
+   * Tasmota sends a reading as a number, or as an array with one value per channel or phase
+   * (EnergyFmt, xdrv_03_energy.ino). On a device with several relays the channels are the
+   * relays, so each relay device takes its own; on a single relay they are phases, which
+   * don't map to one Homey device, so they are left out.
+   */
+  static energyReadingCapabilities(sensors: SensorsPayload | null | undefined, perRelay: boolean): string[] {
+    const energy = TasmotaDiscoveryPayload.energy(sensors);
+    if (!energy) return [];
+    return ENERGY_READINGS
+      .filter(([key]) => typeof energy[key] === 'number' || (perRelay && Array.isArray(energy[key])))
+      .map(([, cap]) => cap);
+  }
+
+  /** Energy reading capabilities a paired relay device should have but doesn't (paired before #103) */
+  static missingEnergyReadingCapabilities(
+    sensors: SensorsPayload | null | undefined, perRelay: boolean, capabilities: string[],
+  ): string[] {
+    return TasmotaDiscoveryPayload.energyReadingCapabilities(sensors, perRelay).filter((cap) => !capabilities.includes(cap));
+  }
+
+  /**
+   * One relay's value from an ENERGY reading: a number as it is; from a per-channel array,
+   * the relay's own element. Undefined for phase arrays (single relay) and missing values.
+   */
+  static energyValue(value: unknown, relayIndex: number, perRelay: boolean): number | undefined {
+    if (typeof value === 'number') return value;
+    if (!Array.isArray(value) || !perRelay) return undefined;
+    const v: unknown = value[relayIndex - 1];
+    return typeof v === 'number' ? v : undefined;
+  }
+
+  private static energy(sensors: SensorsPayload | null | undefined): Record<string, unknown> | undefined {
+    const energy = sensors?.sn?.['ENERGY'];
+    return typeof energy === 'object' && energy !== null ? energy as Record<string, unknown> : undefined;
   }
 
   /**

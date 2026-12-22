@@ -377,10 +377,10 @@ describe('energy monitor detection (#56)', () => {
     expect(TasmotaDiscoveryPayload.hasEnergyMonitor(null)).toBeUndefined();
   });
 
-  it('getRelayCapabilities includes power capabilities with an energy monitor', () => {
-    expect(relay.getRelayCapabilities(withEnergy)).toEqual(
-      ['onoff', 'measure_power', 'meter_power', 'measure_signal_strength', 'measure_wifi_percent'],
-    );
+  it('getRelayCapabilities includes power, voltage and current with an energy monitor', () => {
+    expect(relay.getRelayCapabilities(withEnergy)).toEqual([
+      'onoff', 'measure_power', 'meter_power', 'measure_voltage', 'measure_current', 'measure_signal_strength', 'measure_wifi_percent',
+    ]);
   });
 
   it('getRelayCapabilities omits power capabilities without an energy monitor', () => {
@@ -435,5 +435,51 @@ describe('discovery refresh (#57)', () => {
     expect(TasmotaDiscoveryPayload.changesTopic({ t: 'new_topic' })).toBe(true);
     expect(TasmotaDiscoveryPayload.changesTopic({ ft: '%topic%/%prefix%/' })).toBe(true);
     expect(TasmotaDiscoveryPayload.changesTopic({ ip: '192.168.1.77', firmware: '15.0.0' })).toBe(false);
+  });
+});
+
+describe('voltage and current (#103)', () => {
+  const sensors = (energy: Record<string, unknown>): SensorsPayload => ({ sn: { Time: '2026-12-22T08:00:00', ENERGY: energy }, ver: 1 });
+  // Shelly 2.5 (ADE7953): two channels, common voltage; three-phase meter: one relay, per-phase arrays
+  const perChannel = sensors({
+    Total: 8.21, Power: [1200, 85], PowerTotal: 1285, Voltage: 238, Current: [5.08, 0.39],
+  });
+  const threePhase = sensors({
+    Total: 30.1, Power: [500, 400, 300], PowerTotal: 1200, Voltage: [231, 229, 230], Current: [2.2, 1.8, 1.3],
+  });
+  const dual = new TasmotaDiscoveryPayload(makeRaw({ rl: [RELAY_RELAY, RELAY_RELAY], lt_st: 0 }));
+  const single = new TasmotaDiscoveryPayload(makeRaw({ rl: [RELAY_RELAY], lt_st: 0 }));
+
+  it('only readings that are present', () => {
+    expect(TasmotaDiscoveryPayload.energyReadingCapabilities(sensors({ Power: 4, Voltage: 230 }), false)).toEqual(['measure_voltage']);
+    expect(TasmotaDiscoveryPayload.energyReadingCapabilities(sensors({ Power: 4 }), false)).toEqual([]);
+    expect(TasmotaDiscoveryPayload.energyReadingCapabilities({ sn: { Time: 'x' }, ver: 1 }, false)).toEqual([]);
+    expect(TasmotaDiscoveryPayload.energyReadingCapabilities(undefined, false)).toEqual([]);
+  });
+
+  it('per-channel arrays on a multi-relay device give each relay voltage and current', () => {
+    expect(dual.getRelayCapabilities(perChannel)).toEqual(expect.arrayContaining(['measure_voltage', 'measure_current']));
+  });
+
+  it('per-phase arrays on a single relay are left out; a common number is kept', () => {
+    expect(single.getRelayCapabilities(threePhase)).not.toContain('measure_voltage');
+    expect(single.getRelayCapabilities(threePhase)).not.toContain('measure_current');
+    expect(single.getRelayCapabilities(threePhase)).toContain('measure_power');
+  });
+
+  it('energyValue: number as is, own element per relay, nothing for phases', () => {
+    expect(TasmotaDiscoveryPayload.energyValue(238, 2, true)).toBe(238);
+    expect(TasmotaDiscoveryPayload.energyValue([5.08, 0.39], 1, true)).toBe(5.08);
+    expect(TasmotaDiscoveryPayload.energyValue([5.08, 0.39], 2, true)).toBe(0.39);
+    expect(TasmotaDiscoveryPayload.energyValue([5.08, 0.39], 3, true)).toBeUndefined();
+    expect(TasmotaDiscoveryPayload.energyValue([2.2, 1.8, 1.3], 1, false)).toBeUndefined();
+    expect(TasmotaDiscoveryPayload.energyValue('5', 1, true)).toBeUndefined();
+  });
+
+  it('missingEnergyReadingCapabilities: what a device paired before #103 lacks', () => {
+    const old = ['onoff', 'measure_power', 'meter_power', 'measure_signal_strength', 'measure_wifi_percent'];
+    expect(TasmotaDiscoveryPayload.missingEnergyReadingCapabilities(perChannel, true, old)).toEqual(['measure_voltage', 'measure_current']);
+    expect(TasmotaDiscoveryPayload.missingEnergyReadingCapabilities(perChannel, true, [...old, 'measure_voltage', 'measure_current'])).toEqual([]);
+    expect(TasmotaDiscoveryPayload.missingEnergyReadingCapabilities(undefined, true, old)).toEqual([]);
   });
 });

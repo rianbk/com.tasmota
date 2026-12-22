@@ -138,6 +138,15 @@ describe('telemetry', () => {
     expect(json(device.sensorTelemetry()!.payload).ENERGY.Power).toBe(42);
   });
 
+  it('per-channel meter (#103): each channel reads 0 while its own relay is off', () => {
+    const device = sim('dual-relay-energy');
+    expect(json(device.sensorTelemetry()!.payload).ENERGY).toMatchObject({
+      Power: [0, 0], PowerTotal: 0, Current: [0, 0], Voltage: 238,
+    });
+    device.command('Power2', 'ON');
+    expect(json(device.sensorTelemetry()!.payload).ENERGY).toMatchObject({ Power: [0, 85], PowerTotal: 85, Current: [0, 0.39] });
+  });
+
   it('no SENSOR without sensors', () => {
     expect(sim('dual-relay').sensorTelemetry()).toBeNull();
   });

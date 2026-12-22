@@ -11,7 +11,7 @@ Control your Tasmota-flashed devices directly from Homey using MQTT. Devices are
 | Type | Homey Class | Capabilities |
 |------|------------|-------------|
 | **Light** | light | on/off, dimming, color temperature, RGB color |
-| **Switch/Relay** | socket | on/off; power and energy readings on devices with an energy monitor |
+| **Switch/Relay** | socket | on/off; power, energy, voltage and current on devices with an energy monitor (per relay on multi-channel meters such as the Shelly 2.5) |
 | **Sensor** | sensor | temperature, humidity, pressure |
 | **Shutter/Blind** | blinds | position, direction, tilt |
 | **Fan** (iFan) | fan | fan on/off (on resumes the last speed), fan speed (Homey slider and Flow cards, plus a "Set fan speed to off/low/medium/high" action). The iFan's light pairs separately as a Light device. |
@@ -79,7 +79,7 @@ npm run sim -- --version 9.1.0                 # as an older Tasmota release
 npx tsx scripts/simulate-devices.ts mqtt://user:pass@broker:1883
 ```
 
-This runs 9 simulated devices (switch with energy monitor, dual relay, RGBCW light, shutter, iFan, sensor, SetOption30 dual relay, and a relay plus dimmer with and without SetOption30) built from the same Tasmota discovery fixtures as the tests, for any supported Tasmota version. It answers commands, can play device-side events (button presses, going offline, firmware or IP changes), and removes its retained messages on exit. See [docs/testing-on-homey.md](docs/testing-on-homey.md) for the full end-to-end process on a real Homey.
+This runs a simulated device for each fixture (switches with and without an energy monitor, including a two-channel meter, RGBCW light, shutter, iFan, sensor, SetOption30 relays, a relay plus dimmer, and custom topics) built from the same Tasmota discovery fixtures as the tests, for any supported Tasmota version. It answers commands, can play device-side events (button presses, going offline, firmware or IP changes), and removes its retained messages on exit. See [docs/testing-on-homey.md](docs/testing-on-homey.md) for the full end-to-end process on a real Homey.
 
 ## Contributing
 

@@ -203,10 +203,20 @@ export default class SimulatedTasmota {
   private sensorsDiscovery(): Json {
     const sn: Json = { ...this.sensors.sn as Json, Time: new Date().toISOString().slice(0, 19) };
     const energy = sn.ENERGY as Json | undefined;
-    if (energy && !this.power[0]) {
-      sn.ENERGY = {
-        ...energy, Power: 0, ApparentPower: 0, ReactivePower: 0, Current: 0,
-      };
+    if (energy) {
+      // A switched-off channel reads 0; per-channel arrays follow their own relay (#103)
+      const off = (v: unknown, i = 0) => (this.power[i] ? v : 0);
+      const loads = ['Power', 'ApparentPower', 'ReactivePower', 'Current'];
+      const next: Json = { ...energy };
+      for (const key of loads) {
+        const v = energy[key];
+        if (Array.isArray(v)) next[key] = v.map((x, i) => off(x, i));
+        else if (v !== undefined) next[key] = off(v);
+      }
+      if (Array.isArray(next.Power) && typeof energy.PowerTotal === 'number') {
+        next.PowerTotal = (next.Power as number[]).reduce((a, b) => a + b, 0);
+      }
+      sn.ENERGY = next;
     }
     if (sn.Shutter1) {
       sn.Shutter1 = {

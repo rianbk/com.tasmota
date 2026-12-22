@@ -5,7 +5,8 @@ import {
 } from 'vitest';
 import TasmotaSwitchDriver from '../drivers/tasmota_switch/driver.js';
 import TasmotaSwitchDevice from '../drivers/tasmota_switch/device.js';
-import { createDeviceUnderTest } from './helpers/homey.js';
+import { createDeviceUnderTest, createTestHomey } from './helpers/homey.js';
+import { loadFixture } from './helpers/fixtures.js';
 
 /**
  * Tests for TasmotaSwitchDevice logic.
@@ -33,6 +34,8 @@ async function createMockDevice(opts?: {
     onSettings: (args: Parameters<TasmotaSwitchDevice['onSettings']>[0]) => dut.device.onSettings(args),
     setCapabilityValueSpy: vi.spyOn(dut.device, 'setCapabilityValue'),
     setSettingsSpy: vi.spyOn(dut.device, 'setSettings'),
+    t: dut.t,
+    device: dut.device,
   };
 }
 
@@ -160,6 +163,78 @@ describe('TasmotaSwitchDevice energy monitoring', () => {
     const dev = await createMockDevice({ capabilities: ['onoff'] });
     dev.onTasmotaSensor({ ENERGY: { Power: 45, Total: 123.4 } });
     expect(dev.setCapabilityValueSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('TasmotaSwitchDevice voltage and current (#103)', () => {
+  /** Pair every relay of a fixture on a fresh app, as the pairing UI would */
+  async function pairFixture(name: string) {
+    const t = await createTestHomey();
+    const fixture = loadFixture('16.1.0', name);
+    t.receiveFixture(fixture);
+    const driver = await t.driver(TasmotaSwitchDriver);
+    const candidates = await driver.onPairListDevices();
+    const devices = [];
+    for (const c of candidates) devices.push(await t.addDevice(driver, TasmotaSwitchDevice, c));
+    const topic = (fixture.messages[0].payload as { t: string }).t;
+    return { t, devices, sensor: (data: object) => t.receive(`tele/${topic}/SENSOR`, data) };
+  }
+  /** plug-energy's discovery, as if it came from the device createMockDevice makes */
+  const plugFor = (dut: { device: TasmotaSwitchDevice }) => {
+    const settings = (dut.device as unknown as { getSettings(): { mac: string; t: string } }).getSettings();
+    const json = JSON.stringify(loadFixture('16.1.0', 'plug-energy'))
+      .replaceAll('DC4F22A1B2C3', settings.mac).replaceAll('tasmota_A1B2C3', settings.t);
+    return JSON.parse(json) as ReturnType<typeof loadFixture>;
+  };
+  const value = (d: TasmotaSwitchDevice, cap: string) => (d as unknown as { getCapabilityValue(c: string): unknown }).getCapabilityValue(cap);
+
+  it('a single-channel plug reads voltage and current', async () => {
+    const { devices, sensor } = await pairFixture('plug-energy');
+    expect(devices[0].getCapabilities()).toEqual(expect.arrayContaining(['measure_voltage', 'measure_current']));
+    sensor({
+      ENERGY: {
+        Total: 12.4, Power: 41, Voltage: 239, Current: 0.21,
+      },
+    });
+    expect([value(devices[0], 'measure_voltage'), value(devices[0], 'measure_current'), value(devices[0], 'measure_power')])
+      .toEqual([239, 0.21, 41]);
+  });
+
+  it('each relay of a per-channel meter takes its own power and current, and the common voltage', async () => {
+    const { devices, sensor } = await pairFixture('dual-relay-energy');
+    expect(devices).toHaveLength(2);
+    sensor({
+      ENERGY: {
+        Total: 8.3, Power: [1150, 80], PowerTotal: 1230, Voltage: 237, Current: [4.9, 0.36],
+      },
+    });
+    expect(devices.map((d) => [value(d, 'measure_power'), value(d, 'measure_current'), value(d, 'measure_voltage')]))
+      .toEqual([[1150, 4.9, 237], [80, 0.36, 237]]);
+  });
+
+  it('a single relay on a three-phase meter shows total power and no per-phase voltage or current', async () => {
+    const dut = await createMockDevice({ capabilities: ['onoff', 'measure_power', 'meter_power', 'measure_voltage', 'measure_current'] });
+    dut.t.receiveFixture(plugFor(dut));
+    dut.setCapabilityValueSpy.mockClear();
+    dut.onTasmotaSensor({
+      ENERGY: {
+        Total: 30.1, Power: [500, 400, 300], PowerTotal: 1200, Voltage: [231, 229, 230], Current: [2.2, 1.8, 1.3],
+      },
+    });
+    expect(dut.setCapabilityValueSpy).toHaveBeenCalledWith('measure_power', 1200);
+    expect(dut.setCapabilityValueSpy).toHaveBeenCalledWith('meter_power', 30.1);
+    expect(dut.setCapabilityValueSpy).not.toHaveBeenCalledWith('measure_voltage', expect.anything());
+    expect(dut.setCapabilityValueSpy).not.toHaveBeenCalledWith('measure_current', expect.anything());
+  });
+
+  it('a plug paired before #103 gains voltage and current from discovery', async () => {
+    const dut = await createMockDevice();
+    expect(dut.device.hasCapability('measure_voltage')).toBe(false);
+    dut.t.receiveFixture(plugFor(dut));
+    await new Promise((r) => {
+      setImmediate(r);
+    });
+    expect(dut.device.getCapabilities()).toEqual(expect.arrayContaining(['measure_voltage', 'measure_current']));
   });
 });
 
