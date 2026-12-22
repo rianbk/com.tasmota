@@ -2,10 +2,18 @@ import Homey from 'homey';
 import { MqttClient, type MqttConnectionOptions } from './lib/MqttClient.js';
 import { DiscoveryManager } from './lib/DiscoveryManager.js';
 
+/**
+ * How long the broker can be unreachable before every device is marked
+ * unavailable (#95). Longer than one reconnect attempt (5 s in MqttClient), so
+ * a quick blip doesn't flash every tile.
+ */
+export const BROKER_GRACE_MS = 15000;
+
 export default class TasmotaMqttApp extends Homey.App {
   mqttClient!: MqttClient;
   discoveryManager!: DiscoveryManager;
   lastMqttError: string | null = null;
+  private brokerDownTimer: NodeJS.Timeout | null = null;
 
   async onInit(): Promise<void> {
     this.mqttClient = new MqttClient();
@@ -14,6 +22,9 @@ export default class TasmotaMqttApp extends Homey.App {
     this.mqttClient.on('connected', () => {
       this.log('MQTT connected');
       this.lastMqttError = null;
+      // Devices marked unavailable while the broker was down come back from
+      // their retained LWT, which the subscriptions below deliver again
+      this.cancelBrokerDown();
       this.discoveryManager.start();
       // Subscribe to stat/tele wildcards for all devices
       // Default Tasmota ft is "%prefix%/%topic%/" → stat/<topic>/RESULT, tele/<topic>/STATE
@@ -22,6 +33,12 @@ export default class TasmotaMqttApp extends Homey.App {
 
     this.mqttClient.on('disconnected', () => {
       this.log('MQTT disconnected');
+      if (!this.brokerDownTimer) {
+        this.brokerDownTimer = this.homey.setTimeout(() => {
+          this.brokerDownTimer = null;
+          this.markDevicesUnavailable();
+        }, BROKER_GRACE_MS);
+      }
     });
 
     this.mqttClient.on('error', (err: Error) => {
@@ -116,7 +133,23 @@ export default class TasmotaMqttApp extends Homey.App {
     }
   }
 
+  private cancelBrokerDown(): void {
+    if (this.brokerDownTimer) this.homey.clearTimeout(this.brokerDownTimer);
+    this.brokerDownTimer = null;
+  }
+
+  /** While the broker is unreachable, no device can be controlled or report its state */
+  private markDevicesUnavailable(): void {
+    this.log('MQTT broker unreachable: marking devices unavailable');
+    for (const driver of Object.values(this.homey.drivers.getDrivers())) {
+      for (const device of driver.getDevices()) {
+        device.setUnavailable('MQTT broker disconnected').catch(this.error);
+      }
+    }
+  }
+
   async onUninit(): Promise<void> {
+    this.cancelBrokerDown();
     this.mqttClient.disconnect();
   }
 }

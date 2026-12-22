@@ -84,7 +84,7 @@ To add a new device type: create a new driver folder under `drivers/`, extend th
 
 ### Settings & Reconnection
 
-MQTT connection settings are stored via `this.homey.settings`. The app debounces reconnection (1s via `this.homey.setTimeout()`) when any `mqtt_*` setting changes. Settings UI is in `settings/index.html` (vanilla JS, not a framework).
+MQTT connection settings are stored via `this.homey.settings`. The app debounces reconnection (1s via `this.homey.setTimeout()`) when any `mqtt_*` setting changes. If the broker stays unreachable for `BROKER_GRACE_MS` (15 s, longer than one 5 s reconnect attempt), every device is marked unavailable ("MQTT broker disconnected"); after reconnecting, each comes back from its retained LWT (#95). Settings UI is in `settings/index.html` (vanilla JS, not a framework).
 
 ### Homeycompose
 
