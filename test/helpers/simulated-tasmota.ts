@@ -18,6 +18,10 @@
  *   Status with no argument publishes stat/<t>/STATUS. Status 0 publishes every section in one
  *   stat/<t>/STATUS0 from 9.4.0.4 (CHANGELOG), and as separate STATUS, STATUS1 ... STATUS11 before.
  *   Sections 9 (energy margins), 12 (crash dump) and 13 (shutters) are not modelled.
+ * - Energy on a multi-channel meter (xdrv_03_energy.ino, EnergyFmt): Total, Today and Yesterday are
+ *   summed over the channels unless SetOption129 is on, when they are one value per channel;
+ *   PowerTotal is only sent while it is off. Per-channel totals start from the fixture's Total, split
+ *   by its Power readings; useEnergy() runs the loads for a while.
  * - GroupTopic: the device also takes commands on the FullTopic with %topic% set to the
  *   GroupTopic, default "tasmotas" (GetGroupTopic_P, support_tasmota.ino; my_user_config.h).
  * Shutters and fans change instantly; there are no timers.
@@ -85,6 +89,10 @@ export default class SimulatedTasmota {
   private fade = false;
   private speed = 1;
   private powerOnState = 3;
+  /** SetOption129: energy per channel instead of summed */
+  private energyPerChannel = false;
+  /** Total, Today and Yesterday per channel (kWh), on a multi-channel meter */
+  private channelEnergy?: Record<'Total' | 'Today' | 'Yesterday', number[]>;
   private shutter = {
     position: 0, direction: 0, target: 0, tilt: 0,
   };
@@ -109,6 +117,13 @@ export default class SimulatedTasmota {
     this.power = Array(this.outputs).fill(false);
 
     const sn = this.sensors.sn as Json;
+    const energy = sn.ENERGY as Json | undefined;
+    if (energy && Array.isArray(energy.Power) && typeof energy.Total === 'number') {
+      const power = energy.Power as number[];
+      const sum = power.reduce((a, b) => a + b, 0);
+      const split = (v: unknown) => power.map((p) => (typeof v === 'number' && sum > 0 ? (v * p) / sum : 0));
+      this.channelEnergy = { Total: split(energy.Total), Today: split(energy.Today), Yesterday: split(energy.Yesterday) };
+    }
     const shutter = sn.Shutter1 as Json | undefined;
     if (shutter) {
       this.shutter = {
@@ -216,6 +231,15 @@ export default class SimulatedTasmota {
       if (Array.isArray(next.Power) && typeof energy.PowerTotal === 'number') {
         next.PowerTotal = (next.Power as number[]).reduce((a, b) => a + b, 0);
       }
+      if (this.channelEnergy) {
+        const kwh = (v: number) => Math.round(v * 1000) / 1000; // EnergyRes 3
+        for (const key of ['Total', 'Today', 'Yesterday'] as const) {
+          if (energy[key] === undefined) continue;
+          const values = this.channelEnergy[key];
+          next[key] = this.energyPerChannel ? values.map(kwh) : kwh(values.reduce((a, b) => a + b, 0));
+        }
+        if (this.energyPerChannel) delete next.PowerTotal;
+      }
       sn.ENERGY = next;
     }
     if (sn.Shutter1) {
@@ -304,6 +328,10 @@ export default class SimulatedTasmota {
         return [this.result(this.state())];
       case 'status':
         return this.cmndStatus(arg);
+      case 'setoption129':
+        if (/^(1|on)$/i.test(arg)) this.energyPerChannel = true;
+        else if (/^(0|off)$/i.test(arg)) this.energyPerChannel = false;
+        return [this.result({ SetOption129: onOff(this.energyPerChannel) })];
       case 'poweronstate':
         if (/^[0-5]$/.test(arg)) this.powerOnState = Number(arg);
         return [this.result({ PowerOnState: this.powerOnState })];
@@ -521,6 +549,22 @@ export default class SimulatedTasmota {
   }
 
   /** A press of physical button <n> (toggles output n; on an iFan, button 1 is the light) */
+  /**
+   * Run the loads for `hours`: each channel's Total and Today grow by its current power
+   * (0 when its relay is off). Returns the SENSOR telemetry that would follow.
+   */
+  useEnergy(hours: number): SimMessage[] {
+    const energy = (this.sensors.sn as Json).ENERGY as Json | undefined;
+    if (!this.channelEnergy || !energy) return [];
+    (energy.Power as number[]).forEach((watts, i) => {
+      const kwh = this.power[i] ? (watts * hours) / 1000 : 0;
+      this.channelEnergy!.Total[i] += kwh;
+      this.channelEnergy!.Today[i] += kwh;
+    });
+    const telemetry = this.sensorTelemetry();
+    return telemetry ? [telemetry] : [];
+  }
+
   pressButton(index = 1): SimMessage[] {
     if (index < 1 || index > this.outputs) return [];
     return this.cmndPower(index, 'TOGGLE');

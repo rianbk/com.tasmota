@@ -28,6 +28,7 @@ export interface StubHomey {
   flow: {
     getActionCard(id: string): { id: string; runListener?: (args: never) => Promise<unknown>; registerRunListener(fn: (args: never) => Promise<unknown>): unknown };
   };
+  notifications: { created: string[]; createNotification(options: { excerpt: string | undefined }): Promise<void> };
   // eslint-disable-next-line no-use-before-define -- Driver is declared below, as in the SDK
   drivers: { getDrivers(): Record<string, Driver> };
   setTimeout: typeof setTimeout;
@@ -145,6 +146,16 @@ class Device extends SimpleClass {
     this.capabilities = this.capabilities.filter((c) => c !== cap);
     delete this.values[cap];
     this.capabilityListeners.delete(cap);
+  }
+
+  warning: string | null = null;
+
+  async setWarning(message?: string | null): Promise<void> {
+    this.warning = message ?? null;
+  }
+
+  async unsetWarning(): Promise<void> {
+    this.warning = null;
   }
 
   getStoreValue(key: string): unknown {

@@ -62,6 +62,12 @@ function createStubHomey(settings: Record<string, unknown>): StubHomey {
   return {
     app: undefined as never,
     drivers: { getDrivers: () => drivers },
+    notifications: {
+      created: [] as string[],
+      async createNotification({ excerpt }: { excerpt: string | undefined }) {
+        this.created.push(excerpt ?? '');
+      },
+    },
     settings: settingsEmitter,
     flow: {
       getActionCard(id) {

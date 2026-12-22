@@ -51,6 +51,30 @@
     {
       "type": "group",
       "label": {
+        "en": "Energy"
+      },
+      "children": [
+        {
+          "id": "per_relay_energy",
+          "type": "dropdown",
+          "label": {
+            "en": "Energy per relay"
+          },
+          "value": "unset",
+          "values": [
+            { "id": "unset", "label": { "en": "Not chosen" } },
+            { "id": "on", "label": { "en": "On: turns on SetOption129 on the device, so each relay counts its own energy" } },
+            { "id": "off", "label": { "en": "Off: no energy figure on these relays" } }
+          ],
+          "hint": {
+            "en": "Only for devices with several relays and an energy meter on each, such as the Shelly 2.5. Tasmota adds the relays' energy together unless its SetOption129 is on, so without it these relays can't show their own energy. On sends SetOption129 1 to the device, which also changes what other systems reading it see, such as Home Assistant. Off leaves the device as it is, or turns SetOption129 back off."
+          }
+        }
+      ]
+    },
+    {
+      "type": "group",
+      "label": {
         "en": "Device info"
       },
       "children": [

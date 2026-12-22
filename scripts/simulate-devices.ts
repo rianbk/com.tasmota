@@ -20,6 +20,7 @@
  *   reconnect <device>               come back online
  *   ip <device> <address>            republish retained discovery with a new IP
  *   firmware <device> <version>      republish retained discovery with a new firmware version
+ *   energy <device> <hours>          run its loads for that many hours (multi-channel meters) and send SENSOR
  *   list                             show the devices
  * <device> is a fixture name (dual-relay), MQTT topic or friendly name.
  *
@@ -161,7 +162,7 @@ async function run(): Promise<void> {
     if (!verb) return;
     if (verb === 'help') {
       console.log('press <device> [button] | local <device> <Command> [arg] | drop <device> | reconnect <device>'
-        + ' | ip <device> <address> | firmware <device> <version> | list');
+        + ' | ip <device> <address> | firmware <device> <version> | energy <device> <hours> | list');
       return;
     }
     if (verb === 'list') {
@@ -183,6 +184,7 @@ async function run(): Promise<void> {
       case 'reconnect': if (!conn.connected) await conn.start(); break;
       case 'ip': await conn.publish([conn.device.updateDiscovery({ ip: rest[0] })]); break;
       case 'firmware': await conn.publish([conn.device.updateDiscovery({ sw: rest[0] })]); break;
+      case 'energy': await conn.publish(conn.device.useEnergy(Number(rest[0] ?? 1))); break;
       default: console.log(`Unknown scenario "${verb}". Type "help".`);
     }
   };

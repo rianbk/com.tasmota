@@ -147,6 +147,20 @@ describe('telemetry', () => {
     expect(json(device.sensorTelemetry()!.payload).ENERGY).toMatchObject({ Power: [0, 85], PowerTotal: 85, Current: [0, 0.39] });
   });
 
+  it('multi-channel meter (#106): Total summed until SetOption129, then per channel; loads add energy', () => {
+    const device = sim('dual-relay-energy');
+    expect(json(device.sensorTelemetry()!.payload).ENERGY).toMatchObject({ Total: 8.21, PowerTotal: 0 });
+    expect(device.command('SetOption129', '1')[0].payload).toBe('{"SetOption129":"ON"}');
+    const energy = json(device.sensorTelemetry()!.payload).ENERGY;
+    expect(energy).toMatchObject({ Total: [7.667, 0.543] });
+    expect(energy).not.toHaveProperty('PowerTotal');
+    device.command('Power1', 'ON');
+    expect(json(device.useEnergy(0.5)[0].payload).ENERGY.Total).toEqual([8.267, 0.543]);
+    expect(device.command('SetOption129', '')[0].payload).toBe('{"SetOption129":"ON"}');
+    device.command('SetOption129', '0');
+    expect(json(device.sensorTelemetry()!.payload).ENERGY.Total).toBe(8.81);
+  });
+
   it('no SENSOR without sensors', () => {
     expect(sim('dual-relay').sensorTelemetry()).toBeNull();
   });

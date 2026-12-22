@@ -108,6 +108,7 @@ export default class TasmotaDeviceBase extends Homey.Device {
         this.setAvailable().catch(this.error);
         this.requestState();
         this.sendCommand('PowerOnState', '');
+        this.onOnline();
       }
       return;
     }
@@ -182,6 +183,10 @@ export default class TasmotaDeviceBase extends Homey.Device {
       }
     }
   }
+
+  /** Called when the device's LWT says it came online, after the state queries */
+  // eslint-disable-next-line class-methods-use-this
+  protected onOnline(): void {}
 
   /** Override in subclass to handle SENSOR data */
   protected onTasmotaSensor(_data: Record<string, unknown>): void {

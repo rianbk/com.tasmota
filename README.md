@@ -58,6 +58,17 @@ If a device was previously paired and stops responding, check:
 
 Use the **Test Connection** button in the app settings to verify broker connectivity.
 
+### Energy on a device with two relays (Shelly 2.5 and similar)
+
+On a device with several relays and an energy meter on each, Tasmota adds the relays' energy (kWh) together unless its **SetOption129** is on. Each relay is its own Homey device, so the app can't give every relay that one total without counting it once per relay in Homey Energy. Until you choose, these relays show power, voltage and current, no energy, and a warning.
+
+Choose in either relay's settings, under **Energy per relay** (it applies to the whole device):
+
+- **On**: the app sends `SetOption129 1`, and each relay counts its own energy from then on, and a note goes in your Homey Timeline. This also changes what anything else reading the device sees, such as Home Assistant.
+- **Off**: nothing changes on the device, and these relays show no energy.
+
+Relays paired with an earlier version of the app keep their energy history and continue from their current value.
+
 ## Development
 
 ```bash
