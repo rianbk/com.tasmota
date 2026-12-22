@@ -28,6 +28,9 @@ export class DiscoveryManager extends EventEmitter {
 
   constructor(mqttClient: MqttClient) {
     super();
+    // Every paired device listens for its own discovery updates, so the number of
+    // listeners grows with the number of devices: not a leak (#109)
+    this.setMaxListeners(0);
     this.mqttClient = mqttClient;
   }
 
