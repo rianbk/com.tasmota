@@ -1,0 +1,115 @@
+{
+  "tasmota": "9.1.0",
+  "device": "Sonoff Basic",
+  "source": "tasmota/xdrv_12_home_assistant.ino at v9.1.0 (HassDiscoveryRelays, NewHAssDiscovery)",
+  "messages": [
+    {
+      "topic": "tasmota/discovery/DC4F22A1B2CD/config",
+      "retain": true,
+      "qos": 0,
+      "payload": {
+        "ip": "192.0.2.15",
+        "dn": "Shed Plug",
+        "fn": [
+          "Shed Plug",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "hn": "tasmota-A1B2CD-5773",
+        "mac": "DC4F22A1B2CD",
+        "md": "Sonoff Basic",
+        "ty": 0,
+        "if": 0,
+        "ofln": "Offline",
+        "onln": "Online",
+        "state": [
+          "OFF",
+          "ON",
+          "TOGGLE",
+          "HOLD"
+        ],
+        "sw": "9.1.0",
+        "t": "garage/plug",
+        "ft": "%prefix%/%topic%/",
+        "tp": [
+          "home/cmnd",
+          "home/stat",
+          "home/tele"
+        ],
+        "rl": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "swc": [
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "swn": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "btn": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "so": {
+          "4": 0,
+          "11": 0,
+          "13": 0,
+          "17": 0,
+          "20": 0,
+          "30": 0,
+          "68": 0,
+          "73": 0,
+          "82": 0,
+          "114": 0
+        },
+        "lk": 1,
+        "lt_st": 0,
+        "ver": 1
+      }
+    },
+    {
+      "topic": "tasmota/discovery/DC4F22A1B2CD/sensors",
+      "retain": true,
+      "qos": 0,
+      "payload": {
+        "sn": {
+          "Time": "2026-12-22T08:00:00"
+        },
+        "ver": 1
+      }
+    },
+    {
+      "topic": "home/tele/garage/plug/LWT",
+      "retain": true,
+      "qos": 0,
+      "payload": "Online"
+    }
+  ]
+}

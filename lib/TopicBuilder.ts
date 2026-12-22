@@ -34,7 +34,17 @@ export const PREFIX_TELE = 2;
  * buildTopic({ ft: '%prefix%/%topic%/', tp: ['cmnd','stat','tele'], t: 'my_light' }, 0, 'POWER')
  * // → 'cmnd/my_light/POWER'
  */
-/** Sanitize a value for use in an MQTT topic segment (no /, +, #, or null bytes) */
+/**
+ * Make a value safe inside a topic the app publishes or subscribes to: MQTT
+ * wildcards (+, #) and null bytes become `_`, as the firmware does for +, #
+ * and spaces (MakeValidMqtt, xdrv_02_9_mqtt.ino). `/` is kept: Tasmota allows
+ * it in the Topic and prefixes (e.g. `home/stat`), and it only adds levels (#99).
+ */
+function sanitizeTopicLevels(value: string): string {
+  return value.replace(/[+#\0]/g, '_');
+}
+
+/** The same for a value that must stay a single level (hostname, MAC, command) */
 function sanitizeTopicSegment(value: string): string {
   return value.replace(/[/+#\0]/g, '_');
 }
@@ -44,8 +54,8 @@ export function buildTopic(parts: TopicParts, prefixIndex: number, command: stri
   // Tasmota needs the prefix in command topics (to avoid loops), so it adds it
   // when the FullTopic has none
   if (prefixIndex === PREFIX_CMND && !topic.includes('%prefix%')) topic += '/%prefix%';
-  topic = topic.replaceAll('%prefix%', sanitizeTopicSegment(parts.tp[prefixIndex]));
-  topic = topic.replaceAll('%topic%', sanitizeTopicSegment(parts.t));
+  topic = topic.replaceAll('%prefix%', sanitizeTopicLevels(parts.tp[prefixIndex]));
+  topic = topic.replaceAll('%topic%', sanitizeTopicLevels(parts.t));
   if (parts.hn != null) {
     topic = topic.replaceAll('%hostname%', sanitizeTopicSegment(parts.hn));
   }

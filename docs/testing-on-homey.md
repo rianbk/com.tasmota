@@ -47,6 +47,7 @@ Use `run` for the build under test, and `install` to leave the Homey on a known 
 | `relay-dimmer` | Kitchen Fan, Kitchen Light | `DC4F22A1B2CA` | `tasmota_A1B2CA` | A relay plus a dimmer (PWM light on output 2) |
 | `relay-dimmer-so30` | Porch Light, Porch Dimmer | `DC4F22A1B2CB` | `tasmota_A1B2CB` | The same with `SetOption30 1` |
 | `plug-custom-topic` | Garage Plug | `DC4F22A1B2CC` | `tasmota_A1B2CC` | Relay with FullTopic `%topic%/%prefix%/`: messages on `tasmota_A1B2CC/stat/...`, outside `stat/#` and `tele/#` |
+| `plug-nested-topic` | Shed Plug | `DC4F22A1B2CD` | `garage/plug` | Relay with prefixes `home/cmnd`, `home/stat`, `home/tele` and a Topic containing `/`: messages on `home/stat/garage/plug/...` |
 
 Every fixture exists for each Tasmota version with native discovery (8.5.1, 9.1.0, 16.1.0). When a change needs a new device shape, add a fixture (see `test/fixtures/tasmota/README.md`); the simulator, pairing snapshots and firmware-version tests pick it up.
 
