@@ -75,10 +75,14 @@ function createStubHomey(settings: Record<string, unknown>): StubHomey {
         return cards.get(id)!;
       },
     },
-    setTimeout,
-    clearTimeout,
-    setInterval,
-    clearInterval,
+    // Look the timers up on each call, so vi.useFakeTimers() applies. This
+    // stands in for Homey's own timers, so the global-timers rule doesn't apply.
+    /* eslint-disable homey-app/global-timers */
+    setTimeout: ((...args: Parameters<typeof setTimeout>) => setTimeout(...args)) as typeof setTimeout,
+    clearTimeout: (id?: Parameters<typeof clearTimeout>[0]) => clearTimeout(id),
+    setInterval: ((...args: Parameters<typeof setInterval>) => setInterval(...args)) as typeof setInterval,
+    clearInterval: (id?: Parameters<typeof clearInterval>[0]) => clearInterval(id),
+    /* eslint-enable homey-app/global-timers */
   };
 }
 

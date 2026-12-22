@@ -97,7 +97,7 @@ App metadata lives in `.homeycompose/app.json` — `app.json` in the root is gen
 ### Light Capabilities
 
 Light capabilities (`onoff`, `dim`, `light_temperature`, `light_hue`, `light_saturation`, `light_mode`) are registered via a single `registerMultipleCapabilityListener()` with 500ms debounce, following Homey's coupled-lights best practice:
-- `onoff` takes precedence over all other capabilities
+- `onoff` takes precedence over all other capabilities: on with `dim` 0 turns on and disregards the dim, then queries `Dimmer` so the slider shows the real level (#90)
 - `dim` to 0 turns off; `dim` from 0 turns on
 - Color/temperature changes while off do NOT turn the device on
 - Energy approximation is configured in `driver.compose.json` (9W on, 0.5W standby)

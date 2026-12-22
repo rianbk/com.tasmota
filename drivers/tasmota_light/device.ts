@@ -17,6 +17,9 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
 
     this.registerMultipleCapabilityListener(lightCaps, async (values) => {
       const onoff = values.onoff ?? this.getCapabilityValue('onoff');
+      // A Flow that turns the light on and dims it to 0 conflicts: onoff leads,
+      // so turn on and disregard the dim value (Homey lights best practice, #90)
+      const dimIgnored = values.onoff === true && values.dim === 0;
 
       // onoff takes precedence
       if ('onoff' in values) {
@@ -33,7 +36,11 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
       }
 
       // dim to 0 = off, dim from 0 = on
-      if ('dim' in values) {
+      if (dimIgnored) {
+        // Homey stores dim 0 when this listener returns, though the light is on.
+        // Ask for the real level once it has: the reply resets the slider.
+        this.homey.setTimeout(() => this.sendCommand('Dimmer', ''), 1000);
+      } else if ('dim' in values) {
         if (values.dim === 0) {
           this.sendCommand(this.powerCommand, 'OFF');
           return;
@@ -57,7 +64,7 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
       if ('light_hue' in values || 'light_saturation' in values) {
         const hue = values.light_hue ?? this.getCapabilityValue('light_hue') ?? 0;
         const sat = values.light_saturation ?? this.getCapabilityValue('light_saturation') ?? 0;
-        const d = values.dim ?? this.getCapabilityValue('dim') ?? 1;
+        const d = (dimIgnored ? undefined : values.dim) ?? this.getCapabilityValue('dim') ?? 1;
         this.sendCommand('HSBColor', `${Math.round(hue * 360)},${Math.round(sat * 100)},${Math.round(d * 100)}`);
       }
 
