@@ -3,6 +3,11 @@ import type TasmotaMqttApp from '../../app.js';
 import { TasmotaDiscoveryPayload } from '../../lib/TasmotaDiscoveryPayload.js';
 
 export default class TasmotaSensorDriver extends TasmotaDriverBase {
+  // eslint-disable-next-line class-methods-use-this
+  override outputsOf(): string[] {
+    return ['sensor'];
+  }
+
   protected filterDevice(config: TasmotaDiscoveryPayload): TasmotaPairDevice | null {
     if (!config.hasSensorOnly()) return null;
 

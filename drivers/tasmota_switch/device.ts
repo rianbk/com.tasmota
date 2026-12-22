@@ -21,7 +21,7 @@ export default class TasmotaSwitchDevice extends TasmotaDeviceBase {
   private boundOnSensorsDiscovered?: (mac: string, sensors: SensorsPayload) => void;
   /** Whether this relay is on a multi-channel meter, from discovery or telemetry */
   private multiChannel = false;
-  private warningShown?: boolean;
+  private energyWarning = false;
 
   async onInit(): Promise<void> {
     await super.onInit();
@@ -83,9 +83,12 @@ export default class TasmotaSwitchDevice extends TasmotaDeviceBase {
 
   private updateWarning(choice = this.energyChoice()): void {
     const show = this.multiChannel && choice === 'unset';
-    if (show === this.warningShown) return;
-    this.warningShown = show;
-    (show ? this.setWarning(ENERGY_WARNING) : this.unsetWarning()).catch(this.error);
+    this.energyWarning = show;
+    this.refreshWarning();
+  }
+
+  protected override deviceWarning(): string | null {
+    return this.energyWarning ? ENERGY_WARNING : null;
   }
 
   protected override onOnline(): void {

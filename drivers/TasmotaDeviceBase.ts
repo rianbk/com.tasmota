@@ -1,5 +1,6 @@
 import Homey from 'homey';
 import type TasmotaMqttApp from '../app.js';
+import type TasmotaDriverBase from './TasmotaDriverBase.js';
 import { TasmotaDiscoveryPayload } from '../lib/TasmotaDiscoveryPayload.js';
 import {
   buildTopic, buildBaseTopic, type TopicParts, PREFIX_CMND, PREFIX_STAT, PREFIX_TELE,
@@ -13,6 +14,9 @@ export default class TasmotaDeviceBase extends Homey.Device {
   private topicParts!: TopicParts;
   private boundHandleMessage!: (topic: string, payload: string) => void;
   private boundOnDiscovery?: (mac: string, config: TasmotaDiscoveryPayload) => void;
+  /** Set when discovery no longer describes this kind of device (#112) */
+  private typeWarning: string | null = null;
+  private shownWarning?: string | null;
 
   async onInit(): Promise<void> {
     const settings = this.getSettings();
@@ -53,6 +57,7 @@ export default class TasmotaDeviceBase extends Homey.Device {
   /** Update settings (and MQTT routing, if the topic changed) from a discovery message. */
   private async applyDiscovery(config: TasmotaDiscoveryPayload): Promise<void> {
     await this.onDiscovery(config);
+    this.checkType(config);
     const changes = config.changedSettings(this.getSettings());
     if (Object.keys(changes).length === 0) return;
 
@@ -69,6 +74,35 @@ export default class TasmotaDeviceBase extends Homey.Device {
       app.registerMessageHandler(this.baseTopics(), this.boundHandleMessage);
       this.requestState();
     }
+  }
+
+  /**
+   * Warn when this device's driver wouldn't pair it from its discovery any
+   * more, e.g. a light whose template isn't active reports a plain relay.
+   * The device isn't changed: that's often temporary (#112).
+   */
+  private checkType(config: TasmotaDiscoveryPayload): void {
+    const driver = this.driver as unknown as TasmotaDriverBase;
+    const matches = driver.stillPairs(config, this.getSettings());
+    if (matches === (this.typeWarning === null)) return;
+    this.log(matches ? 'Discovery matches this device again' : `Discovery no longer matches this device (model ${config.model})`);
+    this.typeWarning = matches ? null
+      : `Tasmota now reports this device differently (model: ${config.model}). Check its module or template in Tasmota, or remove it and add it again.`;
+    this.refreshWarning();
+  }
+
+  /** A warning of the subclass's own, shown when discovery matches (#106) */
+  // eslint-disable-next-line class-methods-use-this
+  protected deviceWarning(): string | null {
+    return null;
+  }
+
+  /** Show the one warning a Homey device has: a type mismatch first, then the subclass's */
+  protected refreshWarning(): void {
+    const warning = this.typeWarning ?? this.deviceWarning();
+    if (warning === this.shownWarning) return;
+    this.shownWarning = warning;
+    (warning ? this.setWarning(warning) : this.unsetWarning()).catch(this.error);
   }
 
   /** Called with each discovery message for this device, before settings are synced */
