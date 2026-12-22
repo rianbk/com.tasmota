@@ -1,0 +1,135 @@
+{
+  "tasmota": "8.5.1",
+  "device": "Generic",
+  "source": "tasmota/xdrv_12_home_assistant.ino at v8.5.1 (NewHAssDiscovery)",
+  "messages": [
+    {
+      "topic": "tasmota/discovery/DC4F22A1B2CF/config",
+      "retain": true,
+      "qos": 0,
+      "payload": {
+        "ip": "192.0.2.17",
+        "dn": "Office Air",
+        "fn": [
+          "Office Air",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "hn": "tasmota-A1B2CF-5775",
+        "mac": "DC4F22A1B2CF",
+        "md": "Generic",
+        "ofln": "Offline",
+        "onln": "Online",
+        "state": [
+          "OFF",
+          "ON",
+          "TOGGLE",
+          "HOLD"
+        ],
+        "sw": "8.5.1",
+        "t": "tasmota_A1B2CF",
+        "ft": "%prefix%/%topic%/",
+        "tp": [
+          "cmnd",
+          "stat",
+          "tele"
+        ],
+        "rl": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "swc": [
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "btn": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "so": {
+          "11": 0,
+          "13": 0,
+          "17": 0,
+          "20": 0,
+          "30": 0,
+          "68": 0,
+          "73": 0,
+          "80": 0
+        },
+        "lk": 1,
+        "lt_st": 0,
+        "ver": 1
+      }
+    },
+    {
+      "topic": "tasmota/discovery/DC4F22A1B2CF/sensors",
+      "retain": true,
+      "qos": 0,
+      "payload": {
+        "sn": {
+          "Time": "2026-12-22T08:00:00",
+          "SCD30": {
+            "CarbonDioxide": 612,
+            "Temperature": 22.4,
+            "Humidity": 41.0,
+            "DewPoint": 8.5
+          },
+          "PMS5003": {
+            "CF1": 3,
+            "CF2.5": 5,
+            "CF10": 6,
+            "PM1": 3,
+            "PM2.5": 5,
+            "PM10": 6,
+            "PB0.3": 540,
+            "PB0.5": 160,
+            "PB1": 30,
+            "PB2.5": 4,
+            "PB5": 1,
+            "PB10": 0
+          },
+          "TSL2561": {
+            "Illuminance": 312.512,
+            "IR": 45,
+            "Broadband": 180
+          },
+          "VEML6070": {
+            "UvIndex": 2.15,
+            "UvIndexText": "Low",
+            "UvPower": 0.215
+          },
+          "SR04": {
+            "Distance": 123.4
+          },
+          "TempUnit": "C"
+        },
+        "ver": 1
+      }
+    },
+    {
+      "topic": "tele/tasmota_A1B2CF/LWT",
+      "retain": true,
+      "qos": 0,
+      "payload": "Online"
+    }
+  ]
+}

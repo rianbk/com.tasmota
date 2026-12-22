@@ -66,6 +66,17 @@ DEVICES = {
                                   'Total': 8.21, 'Yesterday': 1.12, 'Today': 0.64, 'Power': [1200, 85], 'PowerTotal': 1285,
                                   'ApparentPower': [1210, 92], 'ReactivePower': [155, 35], 'Factor': [0.99, 0.92], 'Frequency': 50,
                                   'Voltage': 238, 'Current': [5.08, 0.39]}}),
+    # Several sensors on one device (#104), payloads per the drivers at v16.1.0: SCD30
+    # (xsns_42_scd30.ino), PMS5003 (xsns_18_pms5003.ino), TSL2561 (xsns_16_tsl2561.ino),
+    # VEML6070 (xsns_11_veml6070.ino), SR04 (xsns_22_sr04.ino, cm)
+    'sensor-air': dict(md='Generic', mac='DC4F22A1B2CF', fn=['Office Air'], power=0, lt_st=0, ifan=False, shutters=0,
+                       sn={'Time': '2026-12-22T08:00:00',
+                           'SCD30': {'CarbonDioxide': 612, 'Temperature': 22.4, 'Humidity': 41.0, 'DewPoint': 8.5},
+                           'PMS5003': {'CF1': 3, 'CF2.5': 5, 'CF10': 6, 'PM1': 3, 'PM2.5': 5, 'PM10': 6, 'PB0.3': 540,
+                                       'PB0.5': 160, 'PB1': 30, 'PB2.5': 4, 'PB5': 1, 'PB10': 0},
+                           'TSL2561': {'Illuminance': 312.512, 'IR': 45, 'Broadband': 180},
+                           'VEML6070': {'UvIndex': 2.15, 'UvIndexText': 'Low', 'UvPower': 0.215},
+                           'SR04': {'Distance': 123.4}, 'TempUnit': 'C'}),
     'sensor-bme280': dict(md='Generic', mac='DC4F22A1B2C8', fn=['Bedroom Climate'], power=0, lt_st=0, ifan=False, shutters=0,
                           sn={'Time': '2026-12-22T08:00:00', 'BME280': {'Temperature': 21.5, 'Humidity': 45.2, 'DewPoint': 9.1,
                               'Pressure': 1013.2}, 'PressureUnit': 'hPa', 'TempUnit': 'C'}),

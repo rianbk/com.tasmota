@@ -483,3 +483,26 @@ describe('voltage and current (#103)', () => {
     expect(TasmotaDiscoveryPayload.missingEnergyReadingCapabilities(undefined, true, old)).toEqual([]);
   });
 });
+
+describe('sensor readings (#104)', () => {
+  const sn = (fields: Record<string, unknown>): SensorsPayload => ({ sn: { Time: 't', ...fields, TempUnit: 'C' }, ver: 1 });
+
+  it('capabilities for every reading any sensor reports, in a fixed order', () => {
+    expect(TasmotaDiscoveryPayload.getSensorCapabilities(sn({
+      SR04: { Distance: 12 }, SCD30: { CarbonDioxide: 600, Temperature: 21, Humidity: 40 }, SDS0X1: { 'PM2.5': 4, PM10: 6 },
+    }))).toEqual([
+      'measure_temperature', 'measure_humidity', 'measure_co2', 'measure_pm25', 'measure_pm10', 'measure_distance',
+      'measure_signal_strength', 'measure_wifi_percent',
+    ]);
+  });
+
+  it('ignores readings with no Homey system capability', () => {
+    expect(TasmotaDiscoveryPayload.sensorReadingCapabilities(sn({ SGP30: { TVOC: 120, eCO2: 450 }, SonoffSC: { Noise: 3 } }))).toEqual([]);
+  });
+
+  it('missingSensorReadingCapabilities lists only what a paired device lacks', () => {
+    const sensors = sn({ SCD30: { CarbonDioxide: 600, Temperature: 21, Humidity: 40 } });
+    expect(TasmotaDiscoveryPayload.missingSensorReadingCapabilities(sensors, ['measure_temperature', 'measure_humidity'])).toEqual(['measure_co2']);
+    expect(TasmotaDiscoveryPayload.missingSensorReadingCapabilities(undefined, [])).toEqual([]);
+  });
+});

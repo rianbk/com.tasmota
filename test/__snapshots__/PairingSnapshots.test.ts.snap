@@ -459,6 +459,33 @@ exports[`Tasmota 8.5.1 rgbcw-bulb > pairing and commands 1`] = `
 }
 `;
 
+exports[`Tasmota 8.5.1 sensor-air > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2CF",
+      "name": "Office Air",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
 exports[`Tasmota 8.5.1 sensor-bme280 > pairing and commands 1`] = `
 {
   "switch": [
@@ -978,6 +1005,52 @@ exports[`Tasmota 9.1.0 rgbcw-bulb > pairing and commands 1`] = `
 }
 `;
 
+exports[`Tasmota 9.1.0 sensor-air > pairing and commands 1`] = `
+{
+  "sensor": [
+    {
+      "capabilities": [
+        "measure_temperature",
+        "measure_humidity",
+        "measure_luminance",
+        "measure_co2",
+        "measure_pm1",
+        "measure_pm25",
+        "measure_pm10",
+        "measure_ultraviolet",
+        "measure_distance",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [],
+      "errors": [],
+      "id": "DC4F22A1B2CF",
+      "name": "Office Air",
+      "settings": {
+        "sensor_keys": [
+          "SCD30",
+          "PMS5003",
+          "TSL2561",
+          "VEML6070",
+          "SR04",
+        ],
+      },
+      "valuesAfterSensors": {
+        "measure_co2": 612,
+        "measure_distance": 1.234,
+        "measure_humidity": 41,
+        "measure_luminance": 312.512,
+        "measure_pm1": 3,
+        "measure_pm10": 6,
+        "measure_pm25": 5,
+        "measure_temperature": 22.4,
+        "measure_ultraviolet": 2.15,
+      },
+    },
+  ],
+}
+`;
+
 exports[`Tasmota 9.1.0 sensor-bme280 > pairing and commands 1`] = `
 {
   "sensor": [
@@ -1476,6 +1549,52 @@ exports[`Tasmota 16.1.0 rgbcw-bulb > pairing and commands 1`] = `
         "light_saturation": 1,
         "light_temperature": 0.25,
         "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 16.1.0 sensor-air > pairing and commands 1`] = `
+{
+  "sensor": [
+    {
+      "capabilities": [
+        "measure_temperature",
+        "measure_humidity",
+        "measure_luminance",
+        "measure_co2",
+        "measure_pm1",
+        "measure_pm25",
+        "measure_pm10",
+        "measure_ultraviolet",
+        "measure_distance",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [],
+      "errors": [],
+      "id": "DC4F22A1B2CF",
+      "name": "Office Air",
+      "settings": {
+        "sensor_keys": [
+          "SCD30",
+          "PMS5003",
+          "TSL2561",
+          "VEML6070",
+          "SR04",
+        ],
+      },
+      "valuesAfterSensors": {
+        "measure_co2": 612,
+        "measure_distance": 1.234,
+        "measure_humidity": 41,
+        "measure_luminance": 312.512,
+        "measure_pm1": 3,
+        "measure_pm10": 6,
+        "measure_pm25": 5,
+        "measure_temperature": 22.4,
+        "measure_ultraviolet": 2.15,
       },
     },
   ],
