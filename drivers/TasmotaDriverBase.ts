@@ -25,6 +25,42 @@ export default class TasmotaDriverBase extends Homey.Driver {
     return null;
   }
 
+  /**
+   * What a device of this driver controls on its Tasmota device, from its
+   * settings: `Power<n>` for lights and switches. Two Homey devices with the
+   * same MAC and output would control the same thing (#111).
+   */
+  outputsOf(settings: Record<string, unknown>): string[] {
+    const index = settings.relay_index;
+    return [`Power${typeof index === 'number' && index >= 1 ? index : 1}`];
+  }
+
+  /** The devices this driver would pair from a discovery message */
+  candidatesFor(config: TasmotaDiscoveryPayload): TasmotaPairDevice[] {
+    const result = this.filterDevice(config);
+    if (!result) return [];
+    return Array.isArray(result) ? result : [result];
+  }
+
+  /** Whether this driver would still pair a device with these settings from a discovery message (#112) */
+  stillPairs(config: TasmotaDiscoveryPayload, settings: Record<string, unknown>): boolean {
+    const outputs = this.outputsOf(settings).join();
+    return this.candidatesFor(config).some((c) => this.outputsOf(c.settings).join() === outputs);
+  }
+
+  /** `<mac>:<output>` for every device any driver of this app has paired */
+  private claimedOutputs(): Set<string> {
+    const claimed = new Set<string>();
+    for (const driver of Object.values(this.homey.drivers.getDrivers())) {
+      if (!(driver instanceof TasmotaDriverBase)) continue;
+      for (const device of driver.getDevices()) {
+        const settings = device.getSettings();
+        for (const output of driver.outputsOf(settings)) claimed.add(`${settings.mac}:${output}`);
+      }
+    }
+    return claimed;
+  }
+
   async onPairListDevices(): Promise<TasmotaPairDevice[]> {
     const app = this.homey.app as TasmotaMqttApp;
     const discovered = app.discoveryManager.getDiscoveredDevices();
@@ -32,18 +68,18 @@ export default class TasmotaDriverBase extends Homey.Driver {
 
     // Get already-paired device IDs
     const pairedIds = new Set(this.getDevices().map((d) => d.getData().id as string));
+    // and outputs another driver already controls, e.g. a light whose
+    // discovery now says it's a plain relay (#111)
+    const claimed = this.claimedOutputs();
 
     const showOffline = this.homey.settings.get('show_offline_devices') ?? false;
 
     for (const [, entry] of discovered) {
       if (!showOffline && !entry.online) continue;
 
-      const result = this.filterDevice(entry.config);
-      if (!result) continue;
-
-      const candidates = Array.isArray(result) ? result : [result];
-      for (const device of candidates) {
-        if (!pairedIds.has(device.data.id)) {
+      for (const device of this.candidatesFor(entry.config)) {
+        const taken = this.outputsOf(device.settings).some((o) => claimed.has(`${entry.config.mac}:${o}`));
+        if (!pairedIds.has(device.data.id) && !taken) {
           devices.push(device);
         }
       }

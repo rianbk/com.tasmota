@@ -11,6 +11,11 @@ export default class TasmotaFanDriver extends TasmotaDriverBase {
       });
   }
 
+  // eslint-disable-next-line class-methods-use-this
+  override outputsOf(): string[] {
+    return ['fan'];
+  }
+
   protected filterDevice(config: TasmotaDiscoveryPayload): TasmotaPairDevice | null {
     if (!config.isIfan) return null;
 

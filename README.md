@@ -58,6 +58,14 @@ If a device was previously paired and stops responding, check:
 
 Use the **Test Connection** button in the app settings to verify broker connectivity.
 
+### "Tasmota now reports this device differently"
+
+The device's discovery message no longer describes what it was paired as, for example a light that now reports a plain relay. This usually means its template or module changed: a template saved but not activated, a reset, or a firmware upgrade that dropped it. Tasmota then runs the default module (often Sonoff Basic), and controls such as dimming or colour do nothing.
+
+Check the device's module and template in its web page (**Configuration → Configure Template**, with **Activate** ticked). The warning clears when the device reports as before. If you changed the device on purpose, remove it in Homey and add it again.
+
+While the warning shows, the device isn't offered again under another device type when pairing.
+
 ### Energy on a device with two relays (Shelly 2.5 and similar)
 
 On a device with several relays and an energy meter on each, Tasmota adds the relays' energy (kWh) together unless its **SetOption129** is on. Each relay is its own Homey device, so the app can't give every relay that one total without counting it once per relay in Homey Energy. Until you choose, these relays show power, voltage and current, no energy, and a warning.

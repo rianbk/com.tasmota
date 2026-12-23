@@ -2,6 +2,11 @@ import TasmotaDriverBase, { type TasmotaPairDevice } from '../TasmotaDriverBase.
 import type { TasmotaDiscoveryPayload } from '../../lib/TasmotaDiscoveryPayload.js';
 
 export default class TasmotaShutterDriver extends TasmotaDriverBase {
+  // eslint-disable-next-line class-methods-use-this
+  override outputsOf(): string[] {
+    return ['shutter'];
+  }
+
   protected filterDevice(config: TasmotaDiscoveryPayload): TasmotaPairDevice | null {
     if (!config.hasShutter()) return null;
 
