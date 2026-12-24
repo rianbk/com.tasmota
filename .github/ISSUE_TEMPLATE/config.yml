@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and help (Homey Community forum)
+    url: https://community.homey.app/t/153905
+    about: Ask questions or get help setting up. If it turns out to be a bug, it will be turned into an issue here for you.
+  - name: Tasmota documentation
+    url: https://tasmota.github.io/docs/
+    about: Tasmota commands, templates and MQTT settings.

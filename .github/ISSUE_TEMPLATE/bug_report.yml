@@ -1,0 +1,70 @@
+name: Bug report
+description: Something in the Tasmota app isn't working as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this. Before you start: if a device doesn't appear when adding it, check the [troubleshooting section](https://github.com/rianbk/com.tasmota#troubleshooting) first (most often it's `SetOption19 1`).
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: Tasmota app version
+      description: Shown on the app's page in the Homey app, or in the App Store.
+      placeholder: e.g. 1.4.0
+    validations:
+      required: true
+  - type: input
+    id: homey
+    attributes:
+      label: Homey model and version
+      placeholder: e.g. Homey Pro (Early 2023), 12.9.1
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and Tasmota version
+      description: The device model and the Tasmota version from its web page or console.
+      placeholder: e.g. Shelly 2.5, Tasmota 14.6.0
+    validations:
+      required: true
+  - type: dropdown
+    id: device-type
+    attributes:
+      label: Homey device type
+      description: What the device was added as in Homey.
+      options:
+        - Light
+        - Switch
+        - Sensor
+        - Shutter
+        - Fan
+        - It doesn't appear when adding devices
+    validations:
+      required: true
+  - type: textarea
+    id: status0
+    attributes:
+      label: Status 0 output
+      description: |
+        Run `Status 0` in the device's Tasmota console and paste the reply. It includes the device's IP address, MAC address, Wi-Fi name and MQTT host and username (but no passwords): replace anything you'd rather not share.
+      render: text
+  - type: textarea
+    id: discovery
+    attributes:
+      label: Discovery message (optional)
+      description: If you use an MQTT tool such as MQTT Explorer, the retained message on `tasmota/discovery/<MAC>/config`.
+      render: text
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: Screenshots, when it started, whether it happens every time.
