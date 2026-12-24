@@ -1,0 +1,49 @@
+name: Device support request
+description: A Tasmota device that doesn't pair, or doesn't show everything it can do
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This helps add support for a device or feature the app doesn't handle yet. All the commands below only read the device's settings; they don't change anything.
+  - type: input
+    id: device
+    attributes:
+      label: Device and Tasmota version
+      placeholder: e.g. Sonoff THR320D, Tasmota 14.6.0
+    validations:
+      required: true
+  - type: textarea
+    id: wanted
+    attributes:
+      label: What would you like to see in Homey?
+      description: For example which readings or controls are missing, and how you use the device.
+    validations:
+      required: true
+  - type: textarea
+    id: template
+    attributes:
+      label: Template and GPIO output
+      description: Run `Template` and then `GPIO` in the device's Tasmota console and paste both replies. Replace anything personal in the template's NAME.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: status0
+    attributes:
+      label: Status 0 output
+      description: |
+        Run `Status 0` and paste the reply. It includes the device's IP address, MAC address, Wi-Fi name and MQTT host and username (but no passwords): replace anything you'd rather not share.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: Tasmota app version
+      placeholder: e.g. 1.4.0
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: Links to the device's Tasmota template page, screenshots, or how it's set up.
