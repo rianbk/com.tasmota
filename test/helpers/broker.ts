@@ -5,7 +5,7 @@
  */
 import { once, type EventEmitter } from 'node:events';
 import { createServer, type AddressInfo, type Server } from 'node:net';
-import { Aedes, type AedesPublishPacket } from 'aedes';
+import { Aedes, type AedesOptions, type AedesPublishPacket } from 'aedes';
 import mqtt, { type MqttClient as MqttJsClient } from 'mqtt';
 
 export interface TestBroker {
@@ -20,8 +20,9 @@ export interface TestBroker {
   close(): Promise<void>;
 }
 
-export async function startBroker(): Promise<TestBroker> {
-  const broker = await Aedes.createBroker();
+/** `authenticate` decides each login, as a broker with users would (see refuseFirstLogins) */
+export async function startBroker(opts: Pick<AedesOptions, 'authenticate'> = {}): Promise<TestBroker> {
+  const broker = await Aedes.createBroker(opts);
   const server: Server = createServer(broker.handle);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -92,4 +93,20 @@ export function dropConnection(client: MqttJsClient): void {
 /** Wait for an event, failing the test instead of hanging if it never comes */
 export async function nextEvent<T extends unknown[]>(emitter: EventEmitter, event: string, ms = 2000): Promise<T> {
   return once(emitter, event, { signal: AbortSignal.timeout(ms) }) as Promise<T>;
+}
+
+/**
+ * An `authenticate` handler that refuses the first `n` logins with "Not authorized" (CONNACK
+ * return code 5), then accepts: a broker whose users aren't loaded yet, e.g. while it restarts.
+ */
+export function refuseFirstLogins(n: number): NonNullable<AedesOptions['authenticate']> {
+  let refused = 0;
+  return (_client, _username, _password, done) => {
+    if (refused < n) {
+      refused += 1;
+      done(Object.assign(new Error('Not authorized'), { returnCode: 5 as const }), null);
+    } else {
+      done(null, true);
+    }
+  };
 }

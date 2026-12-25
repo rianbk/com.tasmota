@@ -7,7 +7,9 @@ import {
 } from 'vitest';
 import mqtt from 'mqtt';
 import { MqttClient } from '../../lib/MqttClient.js';
-import { startBroker, nextEvent, type TestBroker } from '../helpers/broker.js';
+import {
+  startBroker, refuseFirstLogins, nextEvent, type TestBroker,
+} from '../helpers/broker.js';
 
 describe('MqttClient (real broker)', () => {
   let broker: TestBroker;
@@ -107,5 +109,16 @@ describe('MqttClient (real broker)', () => {
     const again = nextEvent<[string, string]>(client, 'message', 9000);
     await nextEvent(client, 'connected', 9000); // MqttClient retries every 5 s
     expect(await again).toEqual(['tele/plug/LWT', 'Online']);
+  }, 15000);
+
+  it('retries after the broker refuses a login, e.g. while it restarts (#116)', async () => {
+    await broker.close();
+    broker = await startBroker({ authenticate: refuseFirstLogins(1) });
+    const refused = nextEvent<[Error]>(client, 'error');
+    client.connect({ host: '127.0.0.1', port: broker.port });
+    expect((await refused)[0].message).toBe('Connection refused: Not authorized');
+    // once() rejects on 'error', so wait for the retry only after the refusal
+    await nextEvent(client, 'connected', 9000); // MqttClient retries every 5 s
+    expect(client.connected).toBe(true);
   }, 15000);
 });

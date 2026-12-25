@@ -43,6 +43,11 @@ describe('MqttClient', () => {
     );
   });
 
+  it('retries a refused login (#116)', () => {
+    client.connect({ host: '192.168.1.100', port: 1883 });
+    expect(mqtt.connect).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ reconnectPeriod: 5000, reconnectOnConnackError: true }));
+  });
+
   it('connects with mqtts protocol when TLS enabled', () => {
     client.connect({ host: 'broker.example.com', port: 8883, tls: true });
     expect(mqtt.connect).toHaveBeenCalledWith(

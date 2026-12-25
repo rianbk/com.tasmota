@@ -38,6 +38,9 @@ export class MqttClient extends EventEmitter {
 
     const mqttOptions: IClientOptions = {
       reconnectPeriod: 5000,
+      // Retry a login the broker refuses too, e.g. while it restarts and its users aren't
+      // loaded: since MQTT.js 5.16 a refused CONNACK is otherwise never retried (#116)
+      reconnectOnConnackError: true,
       connectTimeout: 10000,
       clean: true,
       clientId: `homey_tasmota_${Math.random().toString(16).slice(2, 10)}`,
