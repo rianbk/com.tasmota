@@ -1,6 +1,6 @@
 {
   "name": "com.tasmota",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Control Tasmota devices via MQTT native discovery on Homey",
   "author": "Rian Brooks-Kane",
   "license": "GPL-3.0",
