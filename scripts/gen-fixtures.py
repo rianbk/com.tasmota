@@ -80,6 +80,17 @@ DEVICES = {
     'sensor-bme280': dict(md='Generic', mac='DC4F22A1B2C8', fn=['Bedroom Climate'], power=0, lt_st=0, ifan=False, shutters=0,
                           sn={'Time': '2026-12-22T08:00:00', 'BME280': {'Temperature': 21.5, 'Humidity': 45.2, 'DewPoint': 9.1,
                               'Pressure': 1013.2}, 'PressureUnit': 'hPa', 'TempUnit': 'C'}),
+    # A relay device with a sensor (#115), shaped on the Sonoff THR320D capture in #36: two outputs
+    # (a latching relay and Relay3) and an SI7021 on the sensor port (xsns_06_dht_v5.ino,
+    # GPIO_SI7021; TempHumDewShow adds DewPoint). Shutter mode (SetOption80 1, ShutterRelay1 1)
+    # makes both outputs one shutter
+    'thr320d': dict(md='Sonoff THR320D', mac='DC4F22A1B2D0', fn=['Table Up', 'Table Down'], power=2, lt_st=0, ifan=False, shutters=0,
+                    sn={'Time': '2026-12-22T08:00:00', 'SI7021': {'Temperature': 20.6, 'Humidity': 55.4, 'DewPoint': 11.2},
+                        'TempUnit': 'C'}),
+    'thr320d-shutter': dict(md='Sonoff THR320D', mac='DC4F22A1B2D1', fn=['Table', 'Table 2'], power=2, lt_st=0, ifan=False,
+                            shutters=1, sn={'Time': '2026-12-22T08:00:00',
+                                'Shutter1': {'Position': 0, 'Direction': 0, 'Target': 0, 'Tilt': 0},
+                                'SI7021': {'Temperature': 20.6, 'Humidity': 55.4, 'DewPoint': 11.2}, 'TempUnit': 'C'}),
 }
 
 VERSIONS = {

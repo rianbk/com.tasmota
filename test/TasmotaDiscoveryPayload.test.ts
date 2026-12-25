@@ -351,6 +351,37 @@ describe('getSensorKeys', () => {
   });
 });
 
+describe('sensor readings on relay devices (#115)', () => {
+  const payload = (overrides: Record<string, unknown>) => new TasmotaDiscoveryPayload(makeRaw({ lt_st: 0, ...overrides }));
+
+  it('leaves ENERGY and the ESP32 chip temperature out of the sensors', () => {
+    const sn = {
+      Time: '', SI7021: { Temperature: 20.6 }, ENERGY: { Voltage: 230 }, ESP32: { Temperature: 48.3 }, Switch1: 'ON', TempUnit: 'C',
+    };
+    expect(TasmotaDiscoveryPayload.getSensorKeys({ sn, ver: 1 })).toEqual(['SI7021']);
+    expect(TasmotaDiscoveryPayload.sensorReadings(sn)).toEqual([['measure_temperature', 20.6]]);
+  });
+
+  it('reads each sensor in message order, converting units', () => {
+    expect(TasmotaDiscoveryPayload.sensorReadings({
+      SI7021: { Temperature: 20.6, Humidity: 55.4, DewPoint: 11.2 }, SR04: { Distance: 123.4 },
+    })).toEqual([['measure_temperature', 20.6], ['measure_humidity', 55.4], ['measure_distance', 1.234]]);
+  });
+
+  it('readingsOutput: the shutter, else the lowest plain relay, else the sensor', () => {
+    expect(payload({ rl: [RELAY_SHUTTER, RELAY_SHUTTER, RELAY_RELAY] }).readingsOutput()).toBe('shutter');
+    expect(payload({ rl: [RELAY_RELAY, RELAY_RELAY] }).readingsOutput()).toBe('Power1');
+    expect(payload({ rl: [RELAY_LIGHT, RELAY_RELAY] }).readingsOutput()).toBe('Power2');
+    expect(payload({ rl: [RELAY_NONE] }).readingsOutput()).toBe('sensor');
+  });
+
+  it('readingsOutput is null for lights and fans', () => {
+    expect(payload({ rl: [RELAY_LIGHT], lt_st: LIGHT_RGBCW }).readingsOutput()).toBeNull();
+    expect(payload({ rl: [RELAY_RELAY, RELAY_RELAY], so: { 30: 1 } }).readingsOutput()).toBeNull();
+    expect(payload({ rl: [RELAY_LIGHT, RELAY_NONE, RELAY_NONE, RELAY_NONE], if: 1 }).readingsOutput()).toBeNull();
+  });
+});
+
 describe('energy monitor detection (#56)', () => {
   // Shapes follow Tasmota's sensors discovery: {"sn": <tele/SENSOR JSON>, "ver": 1}
   const withEnergy: SensorsPayload = {

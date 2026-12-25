@@ -1,4 +1,5 @@
 import TasmotaDriverBase, { type TasmotaPairDevice } from '../TasmotaDriverBase.js';
+import type TasmotaMqttApp from '../../app.js';
 import type { TasmotaDiscoveryPayload } from '../../lib/TasmotaDiscoveryPayload.js';
 
 export default class TasmotaShutterDriver extends TasmotaDriverBase {
@@ -13,7 +14,8 @@ export default class TasmotaShutterDriver extends TasmotaDriverBase {
     return {
       name: config.displayName,
       data: { id: config.mac },
-      capabilities: config.getShutterCapabilities(),
+      // The shutter shows the device's sensor readings (#115)
+      capabilities: config.getShutterCapabilities((this.homey.app as TasmotaMqttApp).discoveryManager.getDevice(config.mac)?.sensors),
       settings: config.getBaseSettings(),
     };
   }

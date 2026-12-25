@@ -1,7 +1,7 @@
 import Homey from 'homey';
 import type TasmotaMqttApp from '../app.js';
 import type TasmotaDriverBase from './TasmotaDriverBase.js';
-import { TasmotaDiscoveryPayload } from '../lib/TasmotaDiscoveryPayload.js';
+import { TasmotaDiscoveryPayload, type SensorsPayload } from '../lib/TasmotaDiscoveryPayload.js';
 import {
   buildTopic, buildBaseTopic, type TopicParts, PREFIX_CMND, PREFIX_STAT, PREFIX_TELE,
 } from '../lib/TopicBuilder.js';
@@ -14,6 +14,7 @@ export default class TasmotaDeviceBase extends Homey.Device {
   private topicParts!: TopicParts;
   private boundHandleMessage!: (topic: string, payload: string) => void;
   private boundOnDiscovery?: (mac: string, config: TasmotaDiscoveryPayload) => void;
+  private boundOnReadingsDiscovered?: (mac: string, sensors: SensorsPayload) => void;
   /** Set when discovery no longer describes this kind of device (#112) */
   private typeWarning: string | null = null;
   private shownWarning?: string | null;
@@ -50,14 +51,36 @@ export default class TasmotaDeviceBase extends Homey.Device {
     };
     app.discoveryManager.on('device_discovered', this.boundOnDiscovery);
     app.discoveryManager.on('device_updated', this.boundOnDiscovery);
+    // A sensor's readings, also on the relay or shutter that shows them (#115)
+    this.boundOnReadingsDiscovered = (mac) => {
+      if (mac === settings.mac) this.addMissingReadings().catch(this.error);
+    };
+    app.discoveryManager.on('sensors_discovered', this.boundOnReadingsDiscovered);
     const known = app.discoveryManager.getDevice(settings.mac)?.config;
     if (known) await this.applyDiscovery(known).catch(this.error);
+  }
+
+  /**
+   * Add the reading capabilities this device's sensors report but it lacks: devices
+   * paired before #104 (sensors) or #115 (relays and shutters). Only on the device
+   * that shows the readings (`readingsOutput()`). Nothing is removed.
+   */
+  private async addMissingReadings(): Promise<void> {
+    const entry = (this.homey.app as TasmotaMqttApp).discoveryManager.getDevice(this.getSetting('mac') as string);
+    const output = entry?.config?.readingsOutput();
+    const driver = this.driver as unknown as TasmotaDriverBase;
+    if (!output || !driver.outputsOf(this.getSettings()).includes(output)) return;
+    for (const cap of TasmotaDiscoveryPayload.missingSensorReadingCapabilities(entry?.sensors, this.getCapabilities())) {
+      this.log(`Sensor reports ${cap}, adding it`);
+      await this.addCapability(cap);
+    }
   }
 
   /** Update settings (and MQTT routing, if the topic changed) from a discovery message. */
   private async applyDiscovery(config: TasmotaDiscoveryPayload): Promise<void> {
     await this.onDiscovery(config);
     this.checkType(config);
+    await this.addMissingReadings();
     const changes = config.changedSettings(this.getSettings());
     if (Object.keys(changes).length === 0) return;
 
@@ -222,9 +245,14 @@ export default class TasmotaDeviceBase extends Homey.Device {
   // eslint-disable-next-line class-methods-use-this
   protected onOnline(): void {}
 
-  /** Override in subclass to handle SENSOR data */
-  protected onTasmotaSensor(_data: Record<string, unknown>): void {
-    // Base: no-op
+  /**
+   * SENSOR telemetry: sensor readings, on whichever reading capabilities this device has.
+   * Subclasses that override it call super.
+   */
+  protected onTasmotaSensor(data: Record<string, unknown>): void {
+    for (const [capability, value] of TasmotaDiscoveryPayload.sensorReadings(data)) {
+      if (this.hasCapability(capability)) this.setCapabilityValueIfChanged(capability, value);
+    }
   }
 
   /** Override in subclass to handle other MQTT messages */
@@ -238,6 +266,10 @@ export default class TasmotaDeviceBase extends Homey.Device {
     if (this.boundOnDiscovery) {
       app.discoveryManager.off('device_discovered', this.boundOnDiscovery);
       app.discoveryManager.off('device_updated', this.boundOnDiscovery);
+    }
+    if (this.boundOnReadingsDiscovered) {
+      app.discoveryManager.off('sensors_discovered', this.boundOnReadingsDiscovered);
+      this.boundOnReadingsDiscovered = undefined;
     }
   }
 

@@ -188,6 +188,7 @@ export default class TasmotaSwitchDevice extends TasmotaDeviceBase {
   }
 
   protected override onTasmotaSensor(data: Record<string, unknown>): void {
+    super.onTasmotaSensor(data);
     const energy = data['ENERGY'] as Record<string, unknown> | undefined;
     if (!energy) return;
 

@@ -17,7 +17,9 @@ export default class TasmotaSwitchDriver extends TasmotaDriverBase {
 
     const isMulti = relayIndices.length > 1;
     const app = this.homey.app as TasmotaMqttApp;
-    const capabilities = config.getRelayCapabilities(app.discoveryManager.getDevice(config.mac)?.sensors);
+    const sensors = app.discoveryManager.getDevice(config.mac)?.sensors;
+    // The device's sensor readings go on one relay, the lowest (#115)
+    const readingsOutput = config.readingsOutput();
 
     for (const relayIndex of relayIndices) {
       const arrayIdx = relayIndex - 1;
@@ -26,7 +28,7 @@ export default class TasmotaSwitchDriver extends TasmotaDriverBase {
           ? config.friendlyNames[arrayIdx] || `${config.deviceName} CH${relayIndex}`
           : config.displayName,
         data: { id: isMulti ? `${config.mac}_relay${relayIndex}` : config.mac },
-        capabilities,
+        capabilities: config.getRelayCapabilities(sensors, readingsOutput === `Power${relayIndex}`),
         settings: {
           ...config.getBaseSettings(),
           relay_index: relayIndex,

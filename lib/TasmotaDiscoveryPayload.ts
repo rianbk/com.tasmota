@@ -42,6 +42,9 @@ export const RELAY_RELAY = 1;
 export const RELAY_LIGHT = 2;
 export const RELAY_SHUTTER = 3;
 
+/** Objects in a SENSOR message that aren't sensors with readings (#115) */
+const NOT_SENSORS = new Set(['ENERGY', 'ESP32']);
+
 export interface TasmotaConfigRaw {
   dn: string; // Device name
   fn: string[]; // Friendly names
@@ -291,10 +294,11 @@ export class TasmotaDiscoveryPayload {
    * `measure_power` whenever present, which would bypass the driver's power approximation.
    * If the sensors discovery message hasn't been received (unknown), keep them to be safe.
    */
-  getRelayCapabilities(sensors?: SensorsPayload | null): string[] {
+  getRelayCapabilities(sensors?: SensorsPayload | null, withSensorReadings = false): string[] {
     const power = TasmotaDiscoveryPayload.hasEnergyMonitor(sensors) === false ? [] : POWER_CAPABILITIES;
     const readings = TasmotaDiscoveryPayload.energyReadingCapabilities(sensors, this.relayCount > 1);
-    return ['onoff', ...power, ...readings, ...WIFI_CAPABILITIES];
+    const sensorReadings = withSensorReadings ? TasmotaDiscoveryPayload.sensorReadingCapabilities(sensors) : [];
+    return ['onoff', ...power, ...readings, ...sensorReadings, ...WIFI_CAPABILITIES];
   }
 
   /**
@@ -356,11 +360,12 @@ export class TasmotaDiscoveryPayload {
   }
 
   /** Get capabilities list for a shutter device */
-  getShutterCapabilities(): string[] {
+  getShutterCapabilities(sensors?: SensorsPayload | null): string[] {
     const caps = ['windowcoverings_set', 'windowcoverings_state'];
     if (this.raw.sht && this.raw.sht.length > 0) {
       caps.push('windowcoverings_tilt_set');
     }
+    caps.push(...TasmotaDiscoveryPayload.sensorReadingCapabilities(sensors));
     caps.push(...WIFI_CAPABILITIES);
     return caps;
   }
@@ -410,10 +415,48 @@ export class TasmotaDiscoveryPayload {
    */
   static getSensorKeys(sensors: SensorsPayload | null): string[] {
     if (!sensors?.sn) return [];
-    const skipKeys = new Set(['Time', 'TempUnit', 'PressureUnit', 'Switch1', 'Switch2']);
-    return Object.keys(sensors.sn).filter(
-      (k) => !skipKeys.has(k) && typeof sensors.sn[k] === 'object' && sensors.sn[k] !== null,
+    return TasmotaDiscoveryPayload.sensorNames(sensors.sn);
+  }
+
+  /**
+   * The sensors in a SENSOR message (or the sensors discovery's `sn`, which is one): each is an
+   * object keyed by its name. Left out: `ENERGY`, read by the Switch, and `ESP32`, the chip's own
+   * temperature with SetOption146 (xsns_127_esp32_sensors.ino), which isn't the room's and would
+   * overwrite a real sensor's `measure_temperature` (#115).
+   */
+  static sensorNames(data: Record<string, unknown>): string[] {
+    return Object.keys(data).filter(
+      (k) => !NOT_SENSORS.has(k) && typeof data[k] === 'object' && data[k] !== null && !Array.isArray(data[k]),
     );
+  }
+
+  /** Capability and value for each reading in a SENSOR message, in message order (#104, #115) */
+  static sensorReadings(data: Record<string, unknown>): Array<[string, number]> {
+    const readings: Array<[string, number]> = [];
+    for (const name of TasmotaDiscoveryPayload.sensorNames(data)) {
+      const sensor = data[name] as Record<string, unknown>;
+      for (const { key, capability, factor } of SENSOR_READINGS) {
+        const value = sensor[key];
+        if (typeof value !== 'number') continue;
+        // Round away float noise from the unit conversion (123.4 cm -> 1.234 m)
+        readings.push([capability, factor ? Number((value * factor).toFixed(6)) : value]);
+      }
+    }
+    return readings;
+  }
+
+  /**
+   * The output whose Homey device shows the sensor readings, as `outputsOf()` names outputs:
+   * one device per Tasmota device, so readings aren't duplicated (#115). The shutter if there
+   * is one, else the lowest plain relay, else `sensor` for a sensor-only device. Null for
+   * lights and fans.
+   */
+  readingsOutput(): string | null {
+    if (this.hasShutter()) return 'shutter';
+    if (this.hasSensorOnly()) return 'sensor';
+    if (this.isIfan) return null;
+    const relay = this.relays.findIndex((r, i) => r === RELAY_RELAY && !this.isLight(i));
+    return relay >= 0 ? `Power${relay + 1}` : null;
   }
 
   /** Validate this payload */

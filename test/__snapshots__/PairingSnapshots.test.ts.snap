@@ -465,6 +465,15 @@ exports[`Tasmota 8.5.1 sensor-air > pairing and commands 1`] = `
     {
       "capabilities": [
         "onoff",
+        "measure_temperature",
+        "measure_humidity",
+        "measure_luminance",
+        "measure_co2",
+        "measure_pm1",
+        "measure_pm25",
+        "measure_pm10",
+        "measure_ultraviolet",
+        "measure_distance",
         "measure_signal_strength",
         "measure_wifi_percent",
       ],
@@ -479,6 +488,15 @@ exports[`Tasmota 8.5.1 sensor-air > pairing and commands 1`] = `
         "relay_index": 1,
       },
       "valuesAfterSensors": {
+        "measure_co2": 612,
+        "measure_distance": 1.234,
+        "measure_humidity": 41,
+        "measure_luminance": 312.512,
+        "measure_pm1": 3,
+        "measure_pm10": 6,
+        "measure_pm25": 5,
+        "measure_temperature": 22.4,
+        "measure_ultraviolet": 2.15,
         "onoff": false,
       },
     },
@@ -492,6 +510,9 @@ exports[`Tasmota 8.5.1 sensor-bme280 > pairing and commands 1`] = `
     {
       "capabilities": [
         "onoff",
+        "measure_temperature",
+        "measure_humidity",
+        "measure_pressure",
         "measure_signal_strength",
         "measure_wifi_percent",
       ],
@@ -506,6 +527,9 @@ exports[`Tasmota 8.5.1 sensor-bme280 > pairing and commands 1`] = `
         "relay_index": 1,
       },
       "valuesAfterSensors": {
+        "measure_humidity": 45.2,
+        "measure_pressure": 1013.2,
+        "measure_temperature": 21.5,
         "onoff": false,
       },
     },
@@ -549,6 +573,108 @@ exports[`Tasmota 8.5.1 shutter > pairing and commands 1`] = `
       "errors": [],
       "id": "DC4F22A1B2C6_relay2",
       "name": "Blind 2",
+      "settings": {
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 8.5.1 thr320d > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_temperature",
+        "measure_humidity",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2D0_relay1",
+      "name": "Table Up",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "measure_humidity": 55.4,
+        "measure_temperature": 20.6,
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2D0_relay2",
+      "name": "Table Down",
+      "settings": {
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 8.5.1 thr320d-shutter > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_temperature",
+        "measure_humidity",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2D1_relay1",
+      "name": "Table",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "measure_humidity": 55.4,
+        "measure_temperature": 20.6,
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2D1_relay2",
+      "name": "Table 2",
       "settings": {
         "relay_index": 2,
       },
@@ -1026,15 +1152,7 @@ exports[`Tasmota 9.1.0 sensor-air > pairing and commands 1`] = `
       "errors": [],
       "id": "DC4F22A1B2CF",
       "name": "Office Air",
-      "settings": {
-        "sensor_keys": [
-          "SCD30",
-          "PMS5003",
-          "TSL2561",
-          "VEML6070",
-          "SR04",
-        ],
-      },
+      "settings": {},
       "valuesAfterSensors": {
         "measure_co2": 612,
         "measure_distance": 1.234,
@@ -1066,11 +1184,7 @@ exports[`Tasmota 9.1.0 sensor-bme280 > pairing and commands 1`] = `
       "errors": [],
       "id": "DC4F22A1B2C8",
       "name": "Bedroom Climate",
-      "settings": {
-        "sensor_keys": [
-          "BME280",
-        ],
-      },
+      "settings": {},
       "valuesAfterSensors": {
         "measure_humidity": 45.2,
         "measure_pressure": 1013.2,
@@ -1102,6 +1216,90 @@ exports[`Tasmota 9.1.0 shutter > pairing and commands 1`] = `
       "name": "Blind",
       "settings": {},
       "valuesAfterSensors": {
+        "windowcoverings_set": 0.4,
+        "windowcoverings_state": "idle",
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 9.1.0 thr320d > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_temperature",
+        "measure_humidity",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2D0_relay1",
+      "name": "Table Up",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "measure_humidity": 55.4,
+        "measure_temperature": 20.6,
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2D0_relay2",
+      "name": "Table Down",
+      "settings": {
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 9.1.0 thr320d-shutter > pairing and commands 1`] = `
+{
+  "shutter": [
+    {
+      "capabilities": [
+        "windowcoverings_set",
+        "windowcoverings_state",
+        "measure_temperature",
+        "measure_humidity",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"windowcoverings_set":0.4} → ShutterPosition 40",
+        "{"windowcoverings_state":"up"} → ShutterOpen",
+        "{"windowcoverings_state":"down"} → ShutterClose",
+        "{"windowcoverings_state":"idle"} → ShutterStop",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2D1",
+      "name": "Table",
+      "settings": {},
+      "valuesAfterSensors": {
+        "measure_humidity": 55.4,
+        "measure_temperature": 20.6,
         "windowcoverings_set": 0.4,
         "windowcoverings_state": "idle",
       },
@@ -1576,15 +1774,7 @@ exports[`Tasmota 16.1.0 sensor-air > pairing and commands 1`] = `
       "errors": [],
       "id": "DC4F22A1B2CF",
       "name": "Office Air",
-      "settings": {
-        "sensor_keys": [
-          "SCD30",
-          "PMS5003",
-          "TSL2561",
-          "VEML6070",
-          "SR04",
-        ],
-      },
+      "settings": {},
       "valuesAfterSensors": {
         "measure_co2": 612,
         "measure_distance": 1.234,
@@ -1616,11 +1806,7 @@ exports[`Tasmota 16.1.0 sensor-bme280 > pairing and commands 1`] = `
       "errors": [],
       "id": "DC4F22A1B2C8",
       "name": "Bedroom Climate",
-      "settings": {
-        "sensor_keys": [
-          "BME280",
-        ],
-      },
+      "settings": {},
       "valuesAfterSensors": {
         "measure_humidity": 45.2,
         "measure_pressure": 1013.2,
@@ -1654,6 +1840,93 @@ exports[`Tasmota 16.1.0 shutter > pairing and commands 1`] = `
       "name": "Blind",
       "settings": {},
       "valuesAfterSensors": {
+        "windowcoverings_set": 0.4,
+        "windowcoverings_state": "idle",
+        "windowcoverings_tilt_set": 0.5,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 16.1.0 thr320d > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_temperature",
+        "measure_humidity",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2D0_relay1",
+      "name": "Table Up",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "measure_humidity": 55.4,
+        "measure_temperature": 20.6,
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2D0_relay2",
+      "name": "Table Down",
+      "settings": {
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 16.1.0 thr320d-shutter > pairing and commands 1`] = `
+{
+  "shutter": [
+    {
+      "capabilities": [
+        "windowcoverings_set",
+        "windowcoverings_state",
+        "windowcoverings_tilt_set",
+        "measure_temperature",
+        "measure_humidity",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"windowcoverings_set":0.4} → ShutterPosition 40",
+        "{"windowcoverings_state":"up"} → ShutterOpen",
+        "{"windowcoverings_state":"down"} → ShutterClose",
+        "{"windowcoverings_state":"idle"} → ShutterStop",
+        "{"windowcoverings_tilt_set":0.5} → ShutterTilt 50",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2D1",
+      "name": "Table",
+      "settings": {},
+      "valuesAfterSensors": {
+        "measure_humidity": 55.4,
+        "measure_temperature": 20.6,
         "windowcoverings_set": 0.4,
         "windowcoverings_state": "idle",
         "windowcoverings_tilt_set": 0.5,

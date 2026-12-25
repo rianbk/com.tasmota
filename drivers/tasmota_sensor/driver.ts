@@ -19,10 +19,7 @@ export default class TasmotaSensorDriver extends TasmotaDriverBase {
       name: config.displayName,
       data: { id: config.mac },
       capabilities: TasmotaDiscoveryPayload.getSensorCapabilities(sensors),
-      settings: {
-        ...config.getBaseSettings(),
-        sensor_keys: TasmotaDiscoveryPayload.getSensorKeys(sensors),
-      },
+      settings: config.getBaseSettings(),
     };
   }
 }
