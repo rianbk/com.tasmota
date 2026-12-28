@@ -23,7 +23,7 @@ Tasmota describes each device in its discovery message (`tasmota/discovery/<MAC>
 | Sensor-only device (all `rl` 0) | class `sensor` | **Yes** | Readings below. |
 | Relay or shutter device with a sensor (Sonoff TH, THR320D, a 4CH with a DS18B20) | readings on the relay or shutter device | **Yes** | Readings go on the shutter, or relay 1, so they appear once (#115). |
 | TuyaMCU devices (`ty` 1) | | **Partial** | They pair by their relays and lights like any other device. The app doesn't read the `ty` flag. Not tested on real TuyaMCU dimmers. |
-| Battery and deep-sleep devices (`bat`, `dslp`) | `measure_battery` | **No** | A deep-sleep device publishes `Offline` on its LWT before every sleep, and the app then marks it unavailable until it wakes. The app should keep it available and show its readings from each wake-up. |
+| Battery and deep-sleep devices (`bat`, `dslp`) | `measure_battery` | **No** | A deep-sleep device publishes `Offline` on its LWT before every sleep, and the app then marks it unavailable until it wakes. The app should keep it available and show its readings from each wake-up (#123). |
 | Zigbee bridge (Zigbee2Tasmota) | | **Not planned** | Homey Pro has Zigbee built in. |
 | RF bridge (Sonoff RF Bridge), IR send and receive | | **Not planned** | Not in discovery, and every remote is different. Could be revisited if people ask. |
 | Thermostat driver, ESP32 camera, Berry scripts | | **Not planned** | |
@@ -45,9 +45,9 @@ Readings come from the sensors discovery message and `tele/<topic>/SENSOR`, nest
 
 | Tasmota key | Example sensors | Homey | App | Notes |
 |---|---|---|---|---|
-| `Temperature` | DS18B20, DHT22, BME280, SHT3x, SI7021 | `measure_temperature` (°C) | **Partial** | Assumes °C. With `SetOption8 1` Tasmota reports °F (`TempUnit` in the message), and the app shows that number as °C. |
+| `Temperature` | DS18B20, DHT22, BME280, SHT3x, SI7021 | `measure_temperature` (°C) | **Partial** | Assumes °C. With `SetOption8 1` Tasmota reports °F (`TempUnit` in the message), and the app shows that number as °C (#121). |
 | `Humidity` | DHT22, BME280, SHT3x | `measure_humidity` (%) | **Yes** | |
-| `Pressure` | BME280, BMP280 | `measure_pressure` (mbar = hPa) | **Partial** | Assumes hPa. With `SetOption24 1` Tasmota reports mmHg or inHg (`PressureUnit`), and the app shows that number as hPa. |
+| `Pressure` | BME280, BMP280 | `measure_pressure` (mbar = hPa) | **Partial** | Assumes hPa. With `SetOption24 1` Tasmota reports mmHg or inHg (`PressureUnit`), and the app shows that number as hPa (#121). |
 | `Illuminance` | TSL2561, MAX44009, BH1750 | `measure_luminance` (lx) | **Yes** | #104 |
 | `CarbonDioxide` | SCD30, SCD40, MH-Z19 | `measure_co2` (ppm) | **Yes** | #104 |
 | `PM1`, `PM2.5`, `PM10` | PMS5003, SDS011, SPS30 | `measure_pm1`, `measure_pm25`, `measure_pm10` (µg/m³) | **Yes** | #104 |
@@ -64,7 +64,7 @@ Readings come from the sensors discovery message and `tele/<topic>/SENSOR`, nest
 | `Battery`, `BatteryPercentage` | BLE sensors | `measure_battery` (%) | **No** | |
 | Motion and presence (`PIR`, LD2410 radar) | LD2410, PIR inputs | `alarm_motion`, `alarm_presence` | **No** | A PIR wired to a GPIO is a switch input, see below. |
 | Dew point, absolute humidity, gas resistance, analog (`ANALOG`), counters (`COUNTER`) | | | **Not planned** | No Homey system capability, or the meaning depends on what's wired up. |
-| Several sensors with the same reading (two DS18B20, a BME280 and an SHT3x) | sub-capabilities such as `measure_temperature.ds18b20_2` | **Partial** | The device has one capability per reading, so the last sensor in each message wins and the value alternates between sensors. |
+| Several sensors with the same reading (two DS18B20, a BME280 and an SHT3x) | sub-capabilities such as `measure_temperature.ds18b20_2` | **Partial** | The device has one capability per reading, so the last sensor in each message wins and the value alternates between sensors (#122). |
 | ESP32 chip temperature (`SetOption146`) | | **Not planned** | Not a room reading, so the app leaves it out on purpose (#115). |
 
 ## Energy monitoring
@@ -85,8 +85,8 @@ Energy readings come from the `ENERGY` object in `tele/<topic>/SENSOR` (`xdrv_03
 
 | Tasmota | Homey | App | Notes |
 |---|---|---|---|
-| Buttons with `SetOption73 1` (`btn` in discovery). Tasmota sends `{"Button1":{"Action":"SINGLE"}}` (`DOUBLE`, `TRIPLE`, `QUAD`, `PENTA`, `HOLD`) instead of switching the relay | Flow trigger "button pressed" with the press type | **No** | Use a wall button for scenes. Home Assistant's Tasmota integration supports this. |
-| Switch inputs with `SetOption114 1` (`swc` switch mode, `swn` name). Tasmota sends `{"Switch1":{"Action":"ON"}}` | `alarm_contact` or `alarm_motion` by switch mode, or a Flow trigger | **No** | For door contacts, PIRs and wall switches wired to a GPIO. |
+| Buttons with `SetOption73 1` (`btn` in discovery). Tasmota sends `{"Button1":{"Action":"SINGLE"}}` (`DOUBLE`, `TRIPLE`, `QUAD`, `PENTA`, `HOLD`) instead of switching the relay | Flow trigger "button pressed" with the press type | **No** | Use a wall button for scenes. Home Assistant's Tasmota integration supports this (#124). |
+| Switch inputs with `SetOption114 1` (`swc` switch mode, `swn` name). Tasmota sends `{"Switch1":{"Action":"ON"}}` | `alarm_contact` or `alarm_motion` by switch mode, or a Flow trigger | **No** | For door contacts, PIRs and wall switches wired to a GPIO (#124). |
 | Buttons and switches without those SetOptions | | **Yes** | They switch the relay inside Tasmota, and Homey sees the new state. |
 
 ## Connection, topics and settings
