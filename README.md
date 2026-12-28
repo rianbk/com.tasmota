@@ -33,6 +33,14 @@ Multi-relay devices (e.g., Sonoff Dual, 4CH) automatically create separate Homey
 
 ## Troubleshooting
 
+This section covers the Homey app. For help with Tasmota itself (flashing, getting a device onto Wi-Fi, templates, device settings), Tasmota's community is the best place:
+
+- [Tasmota troubleshooting](https://tasmota.github.io/docs/Troubleshooting/)
+- [Tasmota discussions](https://github.com/arendst/Tasmota/discussions)
+- [Tasmota Discord](https://discord.gg/Ks2Kzd4)
+
+Questions about the app: the [Homey Community thread](https://community.homey.app/t/153905) or [GitHub issues](https://github.com/rianbk/com.tasmota/issues).
+
 ### My device doesn't show up when pairing
 
 This app uses Tasmota's **native MQTT discovery** (`SetOption19 0`). If your device has `SetOption19 1` (legacy Home Assistant discovery), Tasmota stops publishing native discovery topics and the device won't appear in the pairing list — even though it's connected to MQTT.
