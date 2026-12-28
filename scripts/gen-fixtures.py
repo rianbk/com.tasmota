@@ -87,6 +87,13 @@ DEVICES = {
     'thr320d': dict(md='Sonoff THR320D', mac='DC4F22A1B2D0', fn=['Table Up', 'Table Down'], power=2, lt_st=0, ifan=False, shutters=0,
                     sn={'Time': '2026-12-22T08:00:00', 'SI7021': {'Temperature': 20.6, 'Humidity': 55.4, 'DewPoint': 11.2},
                         'TempUnit': 'C'}),
+    # A battery sensor with DeepSleep (#123): discovery says bat 1 and dslp 1 (Tasmota 13+, so
+    # 16.1.0 only), and between wake-ups the retained LWT is Offline, published before each sleep
+    # (xdrv_29_deepsleep.ino, DeepSleep docs)
+    'sensor-deepsleep': dict(md='Generic', mac='DC4F22A1B2D2', fn=['Garden Sensor'], power=0, lt_st=0, ifan=False, shutters=0,
+                             bat=1, dslp=1, lwt='Offline', since='16.1.0',
+                             sn={'Time': '2026-12-22T08:00:00', 'BME280': {'Temperature': 14.2, 'Humidity': 71.5, 'DewPoint': 9.1,
+                                 'Pressure': 1009.8}, 'PressureUnit': 'hPa', 'TempUnit': 'C'}),
     'thr320d-shutter': dict(md='Sonoff THR320D', mac='DC4F22A1B2D1', fn=['Table', 'Table 2'], power=2, lt_st=0, ifan=False,
                             shutters=1, sn={'Time': '2026-12-22T08:00:00',
                                 'Shutter1': {'Position': 0, 'Direction': 0, 'Target': 0, 'Tilt': 0},
@@ -162,8 +169,8 @@ def config(ver, d):
     p['lk'] = 1 if ver != '16.1.0' or d['lt_st'] > 0 else 0
     p['lt_st'] = d['lt_st']
     if ver == '16.1.0':
-        p['bat'] = 0
-        p['dslp'] = 0
+        p['bat'] = d.get('bat', 0)
+        p['dslp'] = d.get('dslp', 0)
         p['sho'] = [0] * d['shutters']
         p['sht'] = [[0, 0, 0]] * d['shutters']
     p['ver'] = 1
@@ -173,6 +180,8 @@ def config(ver, d):
 for ver, v in VERSIONS.items():
     os.makedirs(f'{OUT}/{ver}', exist_ok=True)
     for name, d in DEVICES.items():
+        if 'since' in d and list(VERSIONS).index(ver) < list(VERSIONS).index(d['since']):
+            continue
         topic, cfg = config(ver, d)
         fixture = {
             'tasmota': ver,
@@ -181,10 +190,10 @@ for ver, v in VERSIONS.items():
             'messages': [
                 {'topic': f"tasmota/discovery/{d['mac']}/config", 'retain': True, 'qos': 0, 'payload': cfg},
                 {'topic': f"tasmota/discovery/{d['mac']}/sensors", 'retain': True, 'qos': 0, 'payload': {'sn': d['sn'], 'ver': 1}},
-                {'topic': cfg['ft'].replace('%prefix%', cfg['tp'][2]).replace('%topic%', topic) + 'LWT', 'retain': True, 'qos': 0, 'payload': 'Online'},
+                {'topic': cfg['ft'].replace('%prefix%', cfg['tp'][2]).replace('%topic%', topic) + 'LWT', 'retain': True, 'qos': 0, 'payload': d.get('lwt', 'Online')},
             ],
         }
         with open(f'{OUT}/{ver}/{name}.json', 'w') as f:
             json.dump(fixture, f, indent=2)
             f.write('\n')
-print(f'Wrote {len(VERSIONS) * len(DEVICES)} fixtures to {os.path.normpath(OUT)}')
+print(f'Wrote {sum(1 for ver in VERSIONS for d in DEVICES.values() if list(VERSIONS).index(ver) >= list(VERSIONS).index(d.get("since", ver)))} fixtures to {os.path.normpath(OUT)}')

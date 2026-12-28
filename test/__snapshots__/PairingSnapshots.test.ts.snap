@@ -1817,6 +1817,32 @@ exports[`Tasmota 16.1.0 sensor-bme280 > pairing and commands 1`] = `
 }
 `;
 
+exports[`Tasmota 16.1.0 sensor-deepsleep > pairing and commands 1`] = `
+{
+  "sensor": [
+    {
+      "capabilities": [
+        "measure_temperature",
+        "measure_humidity",
+        "measure_pressure",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [],
+      "errors": [],
+      "id": "DC4F22A1B2D2",
+      "name": "Garden Sensor",
+      "settings": {},
+      "valuesAfterSensors": {
+        "measure_humidity": 71.5,
+        "measure_pressure": 1009.8,
+        "measure_temperature": 14.2,
+      },
+    },
+  ],
+}
+`;
+
 exports[`Tasmota 16.1.0 shutter > pairing and commands 1`] = `
 {
   "shutter": [

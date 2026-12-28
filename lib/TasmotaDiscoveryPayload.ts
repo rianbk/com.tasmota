@@ -70,6 +70,8 @@ export interface TasmotaConfigRaw {
   so?: Record<string, number>; // SetOptions
   sho?: number[]; // Shutter options
   sht?: number[][]; // Shutter tilt config
+  bat?: number; // Battery operated (Tasmota 13+)
+  dslp?: number; // DeepSleep configured (Tasmota 13+)
   ofln: string; // LWT offline payload
   onln: string; // LWT online payload
   state: string[]; // State strings [OFF, ON, TOGGLE, HOLD]
@@ -129,6 +131,14 @@ export class TasmotaDiscoveryPayload {
 
   get isIfan(): boolean {
     return (this.raw.if ?? 0) > 0;
+  }
+
+  /**
+   * Whether DeepSleep is configured (`dslp`, xdrv_12_discovery.ino). Such a device publishes
+   * Offline on its LWT before every sleep, so Offline means asleep, not gone (#123).
+   */
+  get deepSleep(): boolean {
+    return this.raw.dslp === 1;
   }
 
   get setOptions(): Record<string, number> {

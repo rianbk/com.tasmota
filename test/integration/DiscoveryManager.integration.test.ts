@@ -202,6 +202,7 @@ describe('DiscoveryManager (real broker)', () => {
     expect(discoveredMac).toBe(mac);
     expect(config.firmware).toBe(version);
     await expect.poll(() => discovery.getDevice(mac)?.sensors?.ver).toBe(1);
-    await expect.poll(() => discovery.getDevice(mac)?.online).toBe(true);
+    // Online, except a deep-sleep device between wake-ups (#123)
+    await expect.poll(() => discovery.getDevice(mac)?.online).toBe(message(fixture, '/LWT').payload === 'Online');
   });
 });

@@ -75,7 +75,8 @@ export default class TasmotaDriverBase extends Homey.Driver {
     const showOffline = this.homey.settings.get('show_offline_devices') ?? false;
 
     for (const [, entry] of discovered) {
-      if (!showOffline && !entry.online) continue;
+      // A deep-sleep device is offline between wake-ups, so list it anyway (#123)
+      if (!showOffline && !entry.online && !entry.config.deepSleep) continue;
 
       for (const device of this.candidatesFor(entry.config)) {
         const taken = this.outputsOf(device.settings).some((o) => claimed.has(`${entry.config.mac}:${o}`));
