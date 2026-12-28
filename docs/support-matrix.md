@@ -45,9 +45,9 @@ Readings come from the sensors discovery message and `tele/<topic>/SENSOR`, nest
 
 | Tasmota key | Example sensors | Homey | App | Notes |
 |---|---|---|---|---|
-| `Temperature` | DS18B20, DHT22, BME280, SHT3x, SI7021 | `measure_temperature` (°C) | **Partial** | Assumes °C. With `SetOption8 1` Tasmota reports °F (`TempUnit` in the message), and the app shows that number as °C (#121). |
+| `Temperature` | DS18B20, DHT22, BME280, SHT3x, SI7021 | `measure_temperature` (°C) | **Yes** | With `SetOption8 1` Tasmota reports °F (`TempUnit`), which the app converts to °C (#121). |
 | `Humidity` | DHT22, BME280, SHT3x | `measure_humidity` (%) | **Yes** | |
-| `Pressure` | BME280, BMP280 | `measure_pressure` (mbar = hPa) | **Partial** | Assumes hPa. With `SetOption24 1` Tasmota reports mmHg or inHg (`PressureUnit`), and the app shows that number as hPa (#121). |
+| `Pressure` | BME280, BMP280 | `measure_pressure` (mbar = hPa) | **Yes** | With `SetOption24 1` Tasmota reports mmHg or inHg (`PressureUnit`), which the app converts to hPa (#121). |
 | `Illuminance` | TSL2561, MAX44009, BH1750 | `measure_luminance` (lx) | **Yes** | #104 |
 | `CarbonDioxide` | SCD30, SCD40, MH-Z19 | `measure_co2` (ppm) | **Yes** | #104 |
 | `PM1`, `PM2.5`, `PM10` | PMS5003, SDS011, SPS30 | `measure_pm1`, `measure_pm25`, `measure_pm10` (µg/m³) | **Yes** | #104 |

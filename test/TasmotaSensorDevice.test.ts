@@ -41,6 +41,14 @@ describe('TasmotaSensorDevice sensor parsing', () => {
     expect(device.setCapabilityValueSpy).toHaveBeenCalledWith('measure_pressure', 952.4);
   });
 
+  it('shows °F (SetOption8) as °C and mmHg (SetOption24) as hPa (#121)', async () => {
+    const device = await createMockDevice();
+    device.onTasmotaSensor({ BME280: { Temperature: 69.8, Humidity: 44.1, Pressure: 714.4 }, PressureUnit: 'mmHg', TempUnit: 'F' });
+    expect(device.setCapabilityValueSpy).toHaveBeenCalledWith('measure_temperature', 21);
+    expect(device.setCapabilityValueSpy).toHaveBeenCalledWith('measure_humidity', 44.1);
+    expect(device.setCapabilityValueSpy).toHaveBeenCalledWith('measure_pressure', 952.5);
+  });
+
   it('DS18B20 temperature only — no humidity update', async () => {
     const device = await createMockDevice();
     device.onTasmotaSensor({ DS18B20: { Temperature: 22.5 } });

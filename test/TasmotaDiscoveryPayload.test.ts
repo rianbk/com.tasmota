@@ -368,6 +368,23 @@ describe('sensor readings on relay devices (#115)', () => {
     })).toEqual([['measure_temperature', 20.6], ['measure_humidity', 55.4], ['measure_distance', 1.234]]);
   });
 
+  it('converts °F (SetOption8) to °C and mmHg or inHg (SetOption24) to hPa (#121)', () => {
+    expect(TasmotaDiscoveryPayload.sensorReadings({
+      BME280: { Temperature: 70.7, Humidity: 45.2, Pressure: 760.0 }, PressureUnit: 'mmHg', TempUnit: 'F',
+    })).toEqual([['measure_temperature', 21.5], ['measure_humidity', 45.2], ['measure_pressure', 1013.2]]);
+    expect(TasmotaDiscoveryPayload.sensorReadings({
+      BME280: { Pressure: 29.92 }, PressureUnit: 'inHg',
+    })).toEqual([['measure_pressure', 1013.2]]);
+  });
+
+  it('leaves °C and hPa as they are, and an unknown pressure unit as hPa', () => {
+    expect(TasmotaDiscoveryPayload.sensorReadings({
+      BME280: { Temperature: 21.5, Pressure: 1013.2 }, PressureUnit: 'hPa', TempUnit: 'C',
+    })).toEqual([['measure_temperature', 21.5], ['measure_pressure', 1013.2]]);
+    expect(TasmotaDiscoveryPayload.sensorReadings({ BME280: { Pressure: 1013.2 }, PressureUnit: 'xyz' }))
+      .toEqual([['measure_pressure', 1013.2]]);
+  });
+
   it('readingsOutput: the shutter, else the lowest plain relay, else the sensor', () => {
     expect(payload({ rl: [RELAY_SHUTTER, RELAY_SHUTTER, RELAY_RELAY] }).readingsOutput()).toBe('shutter');
     expect(payload({ rl: [RELAY_RELAY, RELAY_RELAY] }).readingsOutput()).toBe('Power1');

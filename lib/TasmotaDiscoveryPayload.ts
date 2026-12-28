@@ -36,6 +36,13 @@ export const SENSOR_READINGS: ReadonlyArray<{ key: string; capability: string; f
   { key: 'Distance', capability: 'measure_distance', factor: 0.01 }, // cm (SR04, VL53L0X) to m
 ];
 
+/**
+ * hPa per unit of the pressure units Tasmota can report (`PressureUnit`): mmHg with SetOption24,
+ * inHg with SetOption24 and SetOption139. Inverse of ConvertPressure (tasmota_support/support.ino).
+ * An unknown unit is taken as hPa.
+ */
+const HPA_PER_PRESSURE_UNIT: Record<string, number> = { mmhg: 1 / 0.7500637, inhg: 1 / 0.0295299 };
+
 /** Relay type values */
 export const RELAY_NONE = 0;
 export const RELAY_RELAY = 1;
@@ -439,10 +446,24 @@ export class TasmotaDiscoveryPayload {
         const value = sensor[key];
         if (typeof value !== 'number') continue;
         // Round away float noise from the unit conversion (123.4 cm -> 1.234 m)
-        readings.push([capability, factor ? Number((value * factor).toFixed(6)) : value]);
+        const converted = factor ? Number((value * factor).toFixed(6)) : value;
+        readings.push([capability, TasmotaDiscoveryPayload.toHomeyUnit(capability, converted, data)]);
       }
     }
     return readings;
+  }
+
+  /**
+   * A temperature or pressure in Homey's unit (°C, hPa). Tasmota reports °F with SetOption8 and
+   * mmHg or inHg with SetOption24, and says so in `TempUnit` and `PressureUnit` beside the
+   * sensors (MqttAppendSensorUnits, tasmota_support/support_tasmota.ino) (#121).
+   */
+  static toHomeyUnit(capability: string, value: number, data: Record<string, unknown>): number {
+    if (capability === 'measure_temperature' && String(data.TempUnit).toUpperCase() === 'F') {
+      return Number(((value - 32) / 1.8).toFixed(2));
+    }
+    const hpa = capability === 'measure_pressure' ? HPA_PER_PRESSURE_UNIT[String(data.PressureUnit).toLowerCase()] : undefined;
+    return hpa ? Number((value * hpa).toFixed(1)) : value;
   }
 
   /**
