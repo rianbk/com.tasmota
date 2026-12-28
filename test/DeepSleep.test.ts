@@ -53,6 +53,18 @@ describe('a deep-sleep sensor (#123)', () => {
     expect(device.getCapabilityValue('measure_temperature')).toBe(15.1);
   });
 
+  it('is available on app start without an LWT, since its retained Offline came before it registered', async () => {
+    const before = await createTestHomey();
+    before.receiveFixture(fixture);
+    const [candidate] = await (await before.driver(TasmotaSensorDriver)).onPairListDevices();
+
+    const t = await createTestHomey();
+    t.receive(message(fixture, '/config').topic, message(fixture, '/config').payload);
+    const device = await t.addDevice(await t.driver(TasmotaSensorDriver), TasmotaSensorDevice as never, candidate);
+    await settle();
+    expect(device.getAvailable()).toBe(true);
+  });
+
   it('becomes available when discovery arrives after the retained Offline', async () => {
     const before = await createTestHomey();
     before.receiveFixture(fixture);
