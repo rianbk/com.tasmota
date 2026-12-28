@@ -1,0 +1,28 @@
+{
+  "title": {
+    "en": "A switch input is on"
+  },
+  "titleFormatted": {
+    "en": "[[input]] !{{is|isn't}} on"
+  },
+  "hint": {
+    "en": "For switch inputs on the Tasmota device, with SetOption114 1 in Tasmota."
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=tasmota_switch|tasmota_light|tasmota_sensor|tasmota_shutter|tasmota_fan"
+    },
+    {
+      "type": "autocomplete",
+      "name": "input",
+      "title": {
+        "en": "Switch input"
+      },
+      "placeholder": {
+        "en": "Switch 1"
+      }
+    }
+  ]
+}

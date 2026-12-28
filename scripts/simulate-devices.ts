@@ -14,7 +14,9 @@
  *   npm run sim:watch                              # print commands to and replies from the devices
  *
  * While it runs, type scenarios (or send them from another terminal with --do):
- *   press <device> [button]          physical button press (toggles that output)
+ *   press <device> [button] [press]  physical button press (toggles that output; with SetOption73 reports
+ *                                    the press: single, double, triple, quad, penta or hold)
+ *   switch <device> <input> <action> switch input with SetOption114: on, off, toggle or hold
  *   local <device> <Command> [arg]   a change made on the device itself, e.g. "local ifan03 FanSpeed +"
  *   drop <device>                    unclean disconnect: the broker publishes the Offline last will
  *   reconnect <device>               come back online
@@ -161,7 +163,7 @@ async function run(): Promise<void> {
     const [verb, target, ...rest] = line.trim().split(/\s+/);
     if (!verb) return;
     if (verb === 'help') {
-      console.log('press <device> [button] | local <device> <Command> [arg] | drop <device> | reconnect <device>'
+      console.log('press <device> [button] [press] | switch <device> <input> <action> | local <device> <Command> [arg] | drop <device> | reconnect <device>'
         + ' | ip <device> <address> | firmware <device> <version> | energy <device> <hours> | list');
       return;
     }
@@ -178,7 +180,8 @@ async function run(): Promise<void> {
     }
     console.log(`Scenario: ${line.trim()}`);
     switch (verb) {
-      case 'press': await conn.publish(conn.device.pressButton(Number(rest[0] ?? 1))); break;
+      case 'press': await conn.publish(conn.device.pressButton(Number(rest[0] ?? 1), rest[1] ?? 'SINGLE')); break;
+      case 'switch': await conn.publish(conn.device.switchInput(Number(rest[0] ?? 1), rest[1] ?? 'TOGGLE')); break;
       case 'local': await conn.publish(conn.device.command(rest[0] ?? '', rest.slice(1).join(' '))); break;
       case 'drop': conn.drop(); break;
       case 'reconnect': if (!conn.connected) await conn.start(); break;

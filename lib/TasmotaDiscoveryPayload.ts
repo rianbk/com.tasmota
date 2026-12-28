@@ -103,10 +103,49 @@ export interface TasmotaConfigRaw {
   sht?: number[][]; // Shutter tilt config
   bat?: number; // Battery operated (Tasmota 13+)
   dslp?: number; // DeepSleep configured (Tasmota 13+)
+  btn?: number[]; // Buttons decoupled with SetOption73: 1 per button in use
+  swc?: number[]; // SwitchMode per switch input with SetOption114, else -1
+  swn?: (string | null)[]; // Switch input names (SwitchText), null when not in use (9.0+)
   ofln: string; // LWT offline payload
   onln: string; // LWT online payload
   state: string[]; // State strings [OFF, ON, TOGGLE, HOLD]
   ver: number; // Protocol version
+}
+
+/** A switch input detached from the relays with SetOption114 (#124) */
+export interface SwitchInput {
+  index: number; // 1-based
+  mode: number; // SwitchMode 0-16
+  name: string; // SwitchText, the key Tasmota reports it under
+}
+
+/** A button press or switch input action: input `button<n>` or `switch<n>` (#124) */
+export interface InputEvent {
+  input: string;
+  action: string;
+}
+
+/** Button presses Tasmota reports with SetOption73: kMultiPress, then hold (support_button_v4.ino) */
+export const BUTTON_PRESSES = ['single', 'double', 'triple', 'quad', 'penta'] as const;
+
+export type SwitchAction = 'on' | 'off' | 'toggle' | 'hold';
+
+/**
+ * The actions a switch input reports in each SwitchMode with SetOption114, from
+ * support_switch_v4.ino: FOLLOW modes report ON and OFF, push and toggle modes TOGGLE, hold modes
+ * HOLD (in the MULTI modes HOLD means changed twice within half a second), PUSHON only ON.
+ * PUSH_IGNORE (15, 16) sends no action, only its state in SENSOR telemetry.
+ */
+export function switchActions(mode: number): SwitchAction[] {
+  switch (mode) {
+    case 1: case 2: return ['on', 'off']; // FOLLOW, FOLLOW_INV
+    case 5: case 6: return ['toggle', 'hold']; // PUSHBUTTONHOLD
+    case 8: return ['toggle', 'hold']; // TOGGLEMULTI
+    case 9: case 10: return ['on', 'off', 'hold']; // FOLLOWMULTI
+    case 13: case 14: return ['on']; // PUSHON (PIR)
+    case 15: case 16: return ['on', 'off']; // PUSH_IGNORE, from SENSOR
+    default: return ['toggle']; // TOGGLE, PUSHBUTTON, PUSHBUTTON_TOGGLE, PUSHHOLDMULTI
+  }
 }
 
 export interface SensorsPayload {
@@ -170,6 +209,59 @@ export class TasmotaDiscoveryPayload {
    */
   get deepSleep(): boolean {
     return this.raw.dslp === 1;
+  }
+
+  /**
+   * Buttons that report presses instead of switching a relay (SetOption73, #124): numbers from 1.
+   * Tasmota lists a button in `btn` only when it's in use and SetOption73 is on.
+   */
+  get buttons(): number[] {
+    if (this.setOptions['73'] !== 1) return [];
+    return (this.raw.btn ?? []).flatMap((used, i) => (used === 1 ? [i + 1] : []));
+  }
+
+  /**
+   * Switch inputs detached from the relays (SetOption114, #124), with their SwitchMode and the
+   * name Tasmota reports them under (SwitchText, `Switch<n>` by default).
+   */
+  get switchInputs(): SwitchInput[] {
+    if (this.setOptions['114'] !== 1) return [];
+    return (this.raw.swc ?? []).flatMap((mode, i) => (mode >= 0 && mode <= 16
+      ? [{ index: i + 1, mode, name: this.raw.swn?.[i] ?? `Switch${i + 1}` }] : []));
+  }
+
+  /** The state texts Tasmota sends for off, on, toggle and hold (StateText1-4) */
+  get stateTexts(): [string, string, string, string] {
+    const [off = 'OFF', on = 'ON', toggle = 'TOGGLE', hold = 'HOLD'] = this.raw.state ?? [];
+    return [off, on, toggle, hold];
+  }
+
+  /**
+   * The button presses and switch input actions in a RESULT message, or a `BUTTON<n>` or
+   * `SWITCH<n>` message with SetOption4 (#124). Tasmota sends `{"Button1":{"Action":"DOUBLE"}}`
+   * (support_button_v4.ino) and `{"<SwitchText>":{"Action":"ON"}}` (support_switch_v4.ino).
+   */
+  inputEvents(data: Record<string, unknown>): InputEvent[] {
+    const action = (key: string): string | undefined => {
+      const value = data[key] as { Action?: unknown } | undefined;
+      return typeof value?.Action === 'string' ? value.Action : undefined;
+    };
+    const [off, on, toggle, hold] = this.stateTexts;
+    const events: InputEvent[] = [];
+    for (const index of this.buttons) {
+      const pressed = action(`Button${index}`);
+      if (pressed === undefined) continue;
+      const press = pressed === hold ? 'hold' : BUTTON_PRESSES.find((p) => p.toUpperCase() === pressed);
+      if (press) events.push({ input: `button${index}`, action: press }); // CLEAR (release after hold) is left out
+    }
+    for (const input of this.switchInputs) {
+      const done = action(input.name);
+      const kind = ({
+        [off]: 'off', [on]: 'on', [toggle]: 'toggle', [hold]: 'hold',
+      } as Record<string, SwitchAction>)[done ?? ''];
+      if (kind && switchActions(input.mode).includes(kind)) events.push({ input: `switch${input.index}`, action: kind });
+    }
+    return events;
   }
 
   get setOptions(): Record<string, number> {

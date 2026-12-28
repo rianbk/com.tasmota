@@ -86,8 +86,8 @@ Energy readings come from the `ENERGY` object in `tele/<topic>/SENSOR` (`xdrv_03
 
 | Tasmota | Homey | App | Notes |
 |---|---|---|---|
-| Buttons with `SetOption73 1` (`btn` in discovery). Tasmota sends `{"Button1":{"Action":"SINGLE"}}` (`DOUBLE`, `TRIPLE`, `QUAD`, `PENTA`, `HOLD`) instead of switching the relay | Flow trigger "button pressed" with the press type | **No** | Use a wall button for scenes. Home Assistant's Tasmota integration supports this (#124). |
-| Switch inputs with `SetOption114 1` (`swc` switch mode, `swn` name). Tasmota sends `{"Switch1":{"Action":"ON"}}` | `alarm_contact` or `alarm_motion` by switch mode, or a Flow trigger | **No** | For door contacts, PIRs and wall switches wired to a GPIO (#124). |
+| Buttons with `SetOption73 1` (`btn` in discovery). Tasmota sends `{"Button1":{"Action":"SINGLE"}}` (`DOUBLE`, `TRIPLE`, `QUAD`, `PENTA`, `HOLD`) instead of switching the relay | Flow trigger "A button was pressed", picking the button and press | **Yes** | On every Homey device of the Tasmota device; the button with its relay number is listed first (#124). |
+| Switch inputs with `SetOption114 1` (`swc` switch mode, `swn` name). Tasmota sends `{"Switch1":{"Action":"ON"}}` | Flow trigger "A switch input changed" (the actions its `SwitchMode` reports) and condition "A switch input is on"; `alarm_contact` or `alarm_motion` | **Partly** | The Flow cards, as for buttons (#124). SwitchMode 15 and 16 report changes only in SENSOR telemetry, which runs the trigger too. Not yet shown as a contact or motion sensor on the device. |
 | Buttons and switches without those SetOptions | | **Yes** | They switch the relay inside Tasmota, and Homey sees the new state. |
 
 ## Connection, topics and settings

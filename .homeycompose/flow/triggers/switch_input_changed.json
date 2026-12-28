@@ -1,0 +1,38 @@
+{
+  "title": {
+    "en": "A switch input changed"
+  },
+  "titleFormatted": {
+    "en": "[[input]] [[action]]"
+  },
+  "hint": {
+    "en": "For switch inputs on the Tasmota device, with SetOption114 1 in Tasmota (the input then no longer switches the relay). What it reports depends on its SwitchMode."
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=tasmota_switch|tasmota_light|tasmota_sensor|tasmota_shutter|tasmota_fan"
+    },
+    {
+      "type": "autocomplete",
+      "name": "input",
+      "title": {
+        "en": "Switch input"
+      },
+      "placeholder": {
+        "en": "Switch 1"
+      }
+    },
+    {
+      "type": "autocomplete",
+      "name": "action",
+      "title": {
+        "en": "Change"
+      },
+      "placeholder": {
+        "en": "turned on"
+      }
+    }
+  ]
+}

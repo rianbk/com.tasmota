@@ -100,6 +100,11 @@ DEVICES = {
     'th-ds18b20x2': dict(md='Sonoff TH', mac='DC4F22A1B2D3', fn=['Boiler'], power=1, lt_st=0, ifan=False, shutters=0,
                          sn={'Time': '2026-12-22T08:00:00', 'DS18B20-1': {'Id': '01144A0CB2AA', 'Temperature': 21.0},
                              'DS18B20-2': {'Id': '0316A2795B5C', 'Temperature': 55.0}, 'TempUnit': 'C'}),
+    # SetOption73 and SetOption114 (#124): three buttons on two relays; switch 1 a door contact
+    # renamed with SwitchText (SwitchMode 1, follow), switch 2 a push button with hold (SwitchMode 5)
+    'wall-inputs': dict(md='Sonoff Dual R3', mac='DC4F22A1B2D4', fn=['Hall', 'Landing'], power=2, lt_st=0, ifan=False,
+                        shutters=0, since='9.1.0', btn=[1, 1, 1], swc=[1, 5], swn=['Door', 'Switch2'], so73=1, so114=1,
+                        sn={'Time': '2026-12-22T08:00:00', 'Door': 'OFF', 'Switch2': 'OFF'}),
     'thr320d-shutter': dict(md='Sonoff THR320D', mac='DC4F22A1B2D1', fn=['Table', 'Table 2'], power=2, lt_st=0, ifan=False,
                             shutters=1, sn={'Time': '2026-12-22T08:00:00',
                                 'Shutter1': {'Position': 0, 'Direction': 0, 'Target': 0, 'Tilt': 0},
@@ -158,19 +163,22 @@ def config(ver, d):
         'ofln': 'Offline', 'onln': 'Online', 'state': ['OFF', 'ON', 'TOGGLE', 'HOLD'],
         'sw': ver, 't': topic, 'ft': d.get('ft', '%prefix%/%topic%/'), 'tp': d.get('tp', ['cmnd', 'stat', 'tele']),
         'rl': relay_list(ver, d, v['relays']),
-        'swc': [-1] * v['switches'],
+        # SwitchMode per input only with SetOption114, else -1 (xdrv_12_discovery.ino)
+        'swc': (d.get('swc', []) + [-1] * v['switches'])[:v['switches']],
     })
     if ver != '8.5.1':
-        p['swn'] = [None] * v['switches']
-    p['btn'] = [0] * v['keys']
+        p['swn'] = (d.get('swn', []) + [None] * v['switches'])[:v['switches']]
+    # 1 per button in use only with SetOption73
+    p['btn'] = (d.get('btn', []) + [0] * v['keys'])[:v['keys']]
     if ver == '8.5.1':
         p['so'] = {'11': 0, '13': 0, '17': 0, '20': 0, '30': 0, '68': 0, '73': 0, '80': 1 if d['shutters'] else 0}
     else:
         p['so'] = {'4': 0, '11': 0, '13': 0, '17': 0, '20': 0, '30': 0, '68': 0, '73': 0, '82': 0, '114': 0}
         if ver == '16.1.0':
             p['so']['117'] = 0
-    if d.get('so30'):
-        p['so']['30'] = 1
+    for opt in ('30', '73', '114'):
+        if d.get('so' + opt):
+            p['so'][opt] = 1
     # 8.5.1/9.1.0 send light_controller.isCTRGBLinked() (true by default); 16.1.0 sends it only for lights
     p['lk'] = 1 if ver != '16.1.0' or d['lt_st'] > 0 else 0
     p['lt_st'] = d['lt_st']

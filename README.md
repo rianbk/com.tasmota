@@ -20,6 +20,12 @@ Multi-relay devices (e.g., Sonoff Dual, 4CH) automatically create separate Homey
 
 With several sensors that report the same reading, such as two DS18B20s, the first sensor shows as the usual reading and each other one gets its own, named after the sensor ("Temperature (DS18B20-2)"). Use the **A sensor reading changed** and **A sensor reading is above** Flow cards to pick a reading by sensor. DS18B20s are tracked by serial number, so adding another one, which renumbers them in Tasmota, moves no reading; Tasmota's `DS18Alias` command gives them fixed names of your own.
 
+Buttons and switch inputs can run Flows. In Tasmota, turn on `SetOption73 1` for buttons or `SetOption114 1` for switch inputs. This detaches them from the relay: Tasmota then reports each press instead of switching the relay, so add a Flow if you still want the button to switch it. Every Homey device of that Tasmota device then has these Flow cards, where you pick the button or input (the one with the device's relay number comes first):
+
+- **A button was pressed**: pressed once, twice, three, four or five times, or held.
+- **A switch input changed**: turned on or off, pressed, held or flipped, depending on the input's `SwitchMode`. Inputs show under their `SwitchText` name.
+- **A switch input is on**.
+
 Battery sensors that use Tasmota's DeepSleep (Tasmota 13 or later) stay available while they sleep, showing the readings from their last wake-up. You can add them while they're asleep.
 
 The [support matrix](docs/support-matrix.md) lists what Tasmota offers, what Homey can show and what this app supports, including what isn't supported yet.

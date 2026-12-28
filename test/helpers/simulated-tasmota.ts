@@ -565,9 +565,48 @@ export default class SimulatedTasmota {
     return telemetry ? [telemetry] : [];
   }
 
-  pressButton(index = 1): SimMessage[] {
+  /**
+   * A press of physical button <n>. Without SetOption73 it toggles output n; with it the button
+   * is detached and Tasmota reports the press instead: `{"Button1":{"Action":"DOUBLE"}}` on
+   * RESULT, or on BUTTON1 with SetOption4 (MqttButtonTopic, support_button_v4.ino, #124).
+   * `press` is SINGLE, DOUBLE, TRIPLE, QUAD, PENTA or HOLD.
+   */
+  pressButton(index = 1, press = 'SINGLE'): SimMessage[] {
+    const so = this.config.so as Json;
+    if (so['73'] === 1 && (this.config.btn as number[] | undefined)?.[index - 1] === 1) {
+      const action = press.toUpperCase() === 'HOLD' ? (this.config.state as string[])[3] : press.toUpperCase();
+      return [this.statResult(`BUTTON${index}`, { [`Button${index}`]: { Action: action } })];
+    }
     if (index < 1 || index > this.outputs) return [];
     return this.cmndPower(index, 'TOGGLE');
+  }
+
+  /**
+   * Switch input <n> detached with SetOption114 (#124): `action` is ON, OFF, TOGGLE or HOLD, as
+   * its SwitchMode reports (support_switch_v4.ino), under its SwitchText name. ON and OFF also
+   * set the state SENSOR telemetry shows (`"Switch1":"ON"`); SwitchMode 15 and 16 report only
+   * there, as an immediate SENSOR message.
+   */
+  switchInput(index: number, action: string): SimMessage[] {
+    const mode = (this.config.swc as number[] | undefined)?.[index - 1] ?? -1;
+    if ((this.config.so as Json)['114'] !== 1 || mode < 0) return [];
+    const name = (this.config.swn as (string | null)[] | undefined)?.[index - 1] ?? `Switch${index}`;
+    const texts = this.config.state as string[];
+    const upper = action.toUpperCase();
+    const sn = this.sensors.sn as Json;
+    if (upper === 'ON' || upper === 'OFF') sn[name] = texts[upper === 'ON' ? 1 : 0];
+    if (mode === 15 || mode === 16) {
+      const telemetry = this.sensorTelemetry();
+      return telemetry ? [telemetry] : [];
+    }
+    const text = texts[['OFF', 'ON', 'TOGGLE', 'HOLD'].indexOf(upper)] ?? upper;
+    return [this.statResult(`SWITCH${index}`, { [name]: { Action: text } })];
+  }
+
+  /** A stat message on RESULT, or on its own topic with SetOption4 (MqttPublishPayloadPrefixTopic_P) */
+  private statResult(subtopic: string, payload: Json): SimMessage {
+    if ((this.config.so as Json)['4'] === 1) return { topic: this.topicFor('stat', subtopic), payload: JSON.stringify(payload) };
+    return this.result(payload);
   }
 
   private cmndPower(index: number, arg: string): SimMessage[] {

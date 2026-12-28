@@ -1,6 +1,7 @@
 import Homey from 'homey';
 import { MqttClient, type MqttConnectionOptions } from './lib/MqttClient.js';
 import { DiscoveryManager } from './lib/DiscoveryManager.js';
+import type { InputEvent } from './lib/TasmotaDiscoveryPayload.js';
 import type TasmotaDeviceBase from './drivers/TasmotaDeviceBase.js';
 
 /**
@@ -26,6 +27,8 @@ export default class TasmotaMqttApp extends Homey.App {
   lastMqttError: string | null = null;
   private brokerDownTimer: NodeJS.Timeout | null = null;
   private readingChangedCard!: Homey.FlowCardTriggerDevice;
+  private buttonPressedCard!: Homey.FlowCardTriggerDevice;
+  private switchInputCard!: Homey.FlowCardTriggerDevice;
 
   /**
    * "A sensor reading changed" and "A sensor reading is above" (#122): Homey makes no Flow cards
@@ -49,6 +52,40 @@ export default class TasmotaMqttApp extends Homey.App {
     above.registerArgumentAutocompleteListener('reading', choices);
   }
 
+  /**
+   * "A button was pressed", "A switch input changed" and "A switch input is on" (#124), for
+   * buttons with SetOption73 and switch inputs with SetOption114. Every Homey device of a Tasmota
+   * device has them, and the Flow picks the button or input.
+   */
+  private registerInputCards(): void {
+    type InputArgs = { device: TasmotaDeviceBase; button?: { id: string }; input?: { id: string }; press?: string; action?: { id: string } };
+    const matching = (query: string) => (choice: { name: string }) => choice.name.toLowerCase().includes(query.toLowerCase());
+
+    this.buttonPressedCard = this.homey.flow.getDeviceTriggerCard('button_pressed');
+    this.buttonPressedCard.registerRunListener(async (args: InputArgs, state: InputEvent) => args.button?.id === state.input
+      && args.press === state.action);
+    this.buttonPressedCard.registerArgumentAutocompleteListener('button', async (query: string, args: InputArgs) => args.device
+      .inputChoices('button').filter(matching(query)));
+
+    const inputs = async (query: string, args: InputArgs) => args.device.inputChoices('switch').filter(matching(query));
+    this.switchInputCard = this.homey.flow.getDeviceTriggerCard('switch_input_changed');
+    this.switchInputCard.registerRunListener(async (args: InputArgs, state: InputEvent) => args.input?.id === state.input
+      && args.action?.id === state.action);
+    this.switchInputCard.registerArgumentAutocompleteListener('input', inputs);
+    this.switchInputCard.registerArgumentAutocompleteListener('action', async (query: string, args: InputArgs) => args.device
+      .switchActionChoices(args.input?.id ?? '').filter(matching(query)));
+
+    const isOn = this.homey.flow.getConditionCard('switch_input_on');
+    isOn.registerRunListener(async (args: InputArgs) => args.device.isSwitchOn(args.input?.id ?? '') === true);
+    isOn.registerArgumentAutocompleteListener('input', inputs);
+  }
+
+  /** Run the trigger for a button press or switch input action on a device (#124) */
+  triggerInput(device: TasmotaDeviceBase, event: InputEvent): void {
+    const card = event.input.startsWith('button') ? this.buttonPressedCard : this.switchInputCard;
+    card.trigger(device, {}, event).catch(this.error);
+  }
+
   /** Run "A sensor reading changed" for one reading of a device */
   triggerReadingChanged(device: TasmotaDeviceBase, capability: string, value: number, sensor: string): void {
     this.readingChangedCard.trigger(device, { value, sensor }, { capability }).catch(this.error);
@@ -58,6 +95,7 @@ export default class TasmotaMqttApp extends Homey.App {
     this.mqttClient = new MqttClient();
     this.discoveryManager = new DiscoveryManager(this.mqttClient);
     this.registerReadingCards();
+    this.registerInputCards();
 
     this.mqttClient.on('connected', () => {
       this.log('MQTT connected');

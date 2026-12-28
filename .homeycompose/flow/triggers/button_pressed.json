@@ -1,0 +1,73 @@
+{
+  "title": {
+    "en": "A button was pressed"
+  },
+  "titleFormatted": {
+    "en": "[[button]] was [[press]]"
+  },
+  "hint": {
+    "en": "For buttons on the Tasmota device, with SetOption73 1 in Tasmota (the button then no longer switches the relay)."
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=tasmota_switch|tasmota_light|tasmota_sensor|tasmota_shutter|tasmota_fan"
+    },
+    {
+      "type": "autocomplete",
+      "name": "button",
+      "title": {
+        "en": "Button"
+      },
+      "placeholder": {
+        "en": "Button 1"
+      }
+    },
+    {
+      "type": "dropdown",
+      "name": "press",
+      "title": {
+        "en": "Press"
+      },
+      "values": [
+        {
+          "id": "single",
+          "label": {
+            "en": "pressed once"
+          }
+        },
+        {
+          "id": "double",
+          "label": {
+            "en": "pressed twice"
+          }
+        },
+        {
+          "id": "triple",
+          "label": {
+            "en": "pressed three times"
+          }
+        },
+        {
+          "id": "quad",
+          "label": {
+            "en": "pressed four times"
+          }
+        },
+        {
+          "id": "penta",
+          "label": {
+            "en": "pressed five times"
+          }
+        },
+        {
+          "id": "hold",
+          "label": {
+            "en": "held"
+          }
+        }
+      ]
+    }
+  ]
+}

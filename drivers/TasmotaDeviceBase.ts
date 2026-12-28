@@ -3,6 +3,7 @@ import type TasmotaMqttApp from '../app.js';
 import type TasmotaDriverBase from './TasmotaDriverBase.js';
 import {
   TasmotaDiscoveryPayload, type SensorsPayload, type ReadingOwners, SENSOR_READINGS, readingBase, READING_OWNERS,
+  type InputEvent, switchActions,
 } from '../lib/TasmotaDiscoveryPayload.js';
 import {
   buildTopic, buildBaseTopic, type TopicParts, PREFIX_CMND, PREFIX_STAT, PREFIX_TELE,
@@ -18,6 +19,8 @@ export default class TasmotaDeviceBase extends Homey.Device {
   private boundOnDiscovery?: (mac: string, config: TasmotaDiscoveryPayload) => void;
   /** Discovery says DeepSleep is configured, so an Offline LWT means asleep (#123) */
   private deepSleep = false;
+  /** Switch input states by input id (`switch1`), from actions and SENSOR telemetry (#124) */
+  private switchStates = new Map<string, boolean>();
   private boundOnReadingsDiscovered?: (mac: string, sensors: SensorsPayload) => void;
   /** Set when discovery no longer describes this kind of device (#112) */
   private typeWarning: string | null = null;
@@ -195,10 +198,21 @@ export default class TasmotaDeviceBase extends Homey.Device {
       return;
     }
 
+    // Button and switch input actions on their own topic, with SetOption4 (#124)
+    if (/^(BUTTON|SWITCH)\d+$/.test(suffix)) {
+      try {
+        this.onTasmotaInputs(JSON.parse(payload));
+      } catch {
+        // Ignore invalid JSON
+      }
+      return;
+    }
+
     // STATE or RESULT — parse and forward to subclass
     if (suffix === 'STATE' || suffix === 'RESULT') {
       try {
         const data = JSON.parse(payload);
+        if (suffix === 'RESULT') this.onTasmotaInputs(data);
         // Receiving a state response proves the device is online
         if (!this.getAvailable()) {
           this.setAvailable().catch(this.error);
@@ -215,6 +229,7 @@ export default class TasmotaDeviceBase extends Homey.Device {
     if (suffix === 'SENSOR') {
       try {
         const data = JSON.parse(payload);
+        this.onSwitchStates(data);
         this.onTasmotaSensor(data);
       } catch {
         // Ignore invalid JSON
@@ -287,6 +302,83 @@ export default class TasmotaDeviceBase extends Homey.Device {
    * The device's sensor readings for the reading Flow cards (#122): "Temperature", or with
    * several sensors "Temperature (BME280)" and "Temperature (SHT3X)".
    */
+  /** The discovery config, for its buttons and switch inputs (#124) */
+  private inputConfig(): TasmotaDiscoveryPayload | undefined {
+    return (this.homey.app as TasmotaMqttApp).discoveryManager.getDevice(this.getSetting('mac') as string)?.config;
+  }
+
+  /** Run the Flow triggers for button presses and switch input actions in a message (#124) */
+  private onTasmotaInputs(data: Record<string, unknown>): void {
+    const config = this.inputConfig();
+    if (!config || typeof data !== 'object' || data === null) return;
+    for (const event of config.inputEvents(data)) this.inputEvent(event);
+  }
+
+  private inputEvent(event: InputEvent): void {
+    if (event.action === 'on' || event.action === 'off') this.switchStates.set(event.input, event.action === 'on');
+    this.log(`Input ${event.input}: ${event.action}`);
+    (this.homey.app as TasmotaMqttApp).triggerInput(this, event);
+  }
+
+  /**
+   * Switch input states in SENSOR telemetry (`"Switch1":"ON"`), for the "is on" condition. In
+   * SwitchMode 15 and 16 Tasmota reports a change only here, so a change runs the trigger (#124).
+   */
+  private onSwitchStates(data: Record<string, unknown>): void {
+    const config = this.inputConfig();
+    if (!config) return;
+    const [off, on] = config.stateTexts;
+    for (const { index, mode, name } of config.switchInputs) {
+      const value = data[name];
+      if (value !== on && value !== off) continue;
+      const input = `switch${index}`;
+      const before = this.switchStates.get(input);
+      if ((mode === 15 || mode === 16) && before !== undefined && before !== (value === on)) {
+        this.inputEvent({ input, action: value === on ? 'on' : 'off' });
+      } else {
+        this.switchStates.set(input, value === on);
+      }
+    }
+  }
+
+  /** Whether a switch input is on, if its state is known yet (#124) */
+  isSwitchOn(input: string): boolean | undefined {
+    return this.switchStates.get(input);
+  }
+
+  /**
+   * The device's buttons or switch inputs for the Flow cards (#124). The input with this
+   * device's relay number comes first: by default Tasmota's Button<n> and Switch<n> toggle
+   * relay <n>, so that's the one a user expects here.
+   */
+  inputChoices(kind: 'button' | 'switch'): Array<{ name: string; id: string }> {
+    const config = this.inputConfig();
+    if (!config) return [];
+    const choices = kind === 'button'
+      ? config.buttons.map((n) => ({ index: n, id: `button${n}`, name: `Button ${n}` }))
+      : config.switchInputs.map(({ index, name }) => ({
+        index, id: `switch${index}`, name: name === `Switch${index}` ? `Switch ${index}` : `${name} (switch ${index})`,
+      }));
+    const relay = Number(this.getSetting('relay_index')) || 1;
+    return [...choices.filter((c) => c.index === relay), ...choices.filter((c) => c.index !== relay)]
+      .map(({ id, name }) => ({ id, name }));
+  }
+
+  /** The actions a switch input reports in its SwitchMode, named for the Flow card (#124) */
+  switchActionChoices(input: string): Array<{ name: string; id: string }> {
+    const found = this.inputConfig()?.switchInputs.find((s) => `switch${s.index}` === input);
+    const mode = found?.mode ?? -1;
+    const flipped = [0, 7, 8].includes(mode);
+    const names: Record<string, string> = {
+      on: 'turned on',
+      off: 'turned off',
+      toggle: flipped ? 'flipped' : 'pressed',
+      hold: [8, 9, 10].includes(mode) ? 'flipped twice' : 'held',
+    };
+    const actions = found ? switchActions(mode) : (['on', 'off', 'toggle', 'hold'] as const);
+    return actions.map((id) => ({ id, name: names[id] }));
+  }
+
   readingChoices(): Array<{ name: string; id: string }> {
     const caps = this.getCapabilities();
     const sensors = (this.homey.app as TasmotaMqttApp).discoveryManager.getDevice(this.getSetting('mac') as string)?.sensors;

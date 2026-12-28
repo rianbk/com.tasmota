@@ -1370,6 +1370,53 @@ exports[`Tasmota 9.1.0 thr320d-shutter > pairing and commands 1`] = `
 }
 `;
 
+exports[`Tasmota 9.1.0 wall-inputs > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2D4_relay1",
+      "name": "Hall",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2D4_relay2",
+      "name": "Landing",
+      "settings": {
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
 exports[`Tasmota 16.1.0 dual-relay > pairing and commands 1`] = `
 {
   "switch": [
@@ -2049,6 +2096,53 @@ exports[`Tasmota 16.1.0 thr320d-shutter > pairing and commands 1`] = `
         "windowcoverings_set": 0.4,
         "windowcoverings_state": "idle",
         "windowcoverings_tilt_set": 0.5,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 16.1.0 wall-inputs > pairing and commands 1`] = `
+{
+  "switch": [
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2D4_relay1",
+      "name": "Hall",
+      "settings": {
+        "relay_index": 1,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2D4_relay2",
+      "name": "Landing",
+      "settings": {
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "onoff": false,
       },
     },
   ],

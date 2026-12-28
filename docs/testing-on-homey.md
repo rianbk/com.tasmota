@@ -49,6 +49,7 @@ Use `run` for the build under test, and `install` to leave the Homey on a known 
 | `relay-dimmer-so30` | Porch Light, Porch Dimmer | `DC4F22A1B2CB` | `tasmota_A1B2CB` | The same with `SetOption30 1` |
 | `plug-custom-topic` | Garage Plug | `DC4F22A1B2CC` | `tasmota_A1B2CC` | Relay with FullTopic `%topic%/%prefix%/`: messages on `tasmota_A1B2CC/stat/...`, outside `stat/#` and `tele/#` |
 | `dual-relay-energy` | Heater, Towel Rail | `DC4F22A1B2CE` | `tasmota_A1B2CE` | Two relays with a meter per channel (Shelly 2.5): power and current per relay, common voltage |
+| `wall-inputs` | Hall, Landing | `DC4F22A1B2D4` | `tasmota_A1B2D4` | Two relays with `SetOption73` and `SetOption114`: three buttons, switch input 1 named `Door` (SwitchMode 1), switch input 2 (SwitchMode 5). From Tasmota 9.1.0 |
 | `plug-nested-topic` | Shed Plug | `DC4F22A1B2CD` | `garage/plug` | Relay with prefixes `home/cmnd`, `home/stat`, `home/tele` and a Topic containing `/`: messages on `home/stat/garage/plug/...` |
 
 Every fixture exists for each Tasmota version with native discovery (8.5.1, 9.1.0, 16.1.0). When a change needs a new device shape, add a fixture (see `test/fixtures/tasmota/README.md`); the simulator, pairing snapshots and firmware-version tests pick it up.
@@ -72,7 +73,8 @@ Changes that start on the device rather than in Homey. Type them into the runnin
 
 | Scenario | What the device does | Check in Homey |
 |---|---|---|
-| `press <device> [n]` | Physical button: toggles output *n* (default 1) and reports it | The tile follows |
+| `press <device> [n] [press]` | Physical button: toggles output *n* (default 1) and reports it. With `SetOption73` (`wall-inputs`) it reports the press instead: `single` (default), `double`, `triple`, `quad`, `penta` or `hold` | The tile follows; with SetOption73, "A button was pressed" runs |
+| `switch <device> <n> <action>` | Switch input *n* with `SetOption114` (`wall-inputs`): `on`, `off`, `toggle` or `hold`, as its SwitchMode reports | "A switch input changed" runs |
 | `local <device> <Command> [arg]` | Any change made on the device itself, e.g. `local ifan03 FanSpeed +`, `local rgbcw-bulb Dimmer 30` | The tile and detail follow |
 | `drop <device>` | Unclean disconnect (power cut): the broker publishes the `Offline` last will | Device goes unavailable |
 | `reconnect <device>` | Boots again: discovery and `Online` | Device comes back |
