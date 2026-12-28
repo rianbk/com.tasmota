@@ -2,7 +2,7 @@ import Homey from 'homey';
 import type TasmotaMqttApp from '../app.js';
 import type TasmotaDriverBase from './TasmotaDriverBase.js';
 import {
-  TasmotaDiscoveryPayload, type SensorsPayload, SENSOR_READINGS, readingBase,
+  TasmotaDiscoveryPayload, type SensorsPayload, type ReadingOwners, SENSOR_READINGS, readingBase, READING_OWNERS,
 } from '../lib/TasmotaDiscoveryPayload.js';
 import {
   buildTopic, buildBaseTopic, type TopicParts, PREFIX_CMND, PREFIX_STAT, PREFIX_TELE,
@@ -74,12 +74,25 @@ export default class TasmotaDeviceBase extends Homey.Device {
     const output = entry?.config?.readingsOutput();
     const driver = this.driver as unknown as TasmotaDriverBase;
     if (!output || !driver.outputsOf(this.getSettings()).includes(output)) return;
-    const options = TasmotaDiscoveryPayload.sensorReadingOptions(entry?.sensors);
-    for (const cap of TasmotaDiscoveryPayload.missingSensorReadingCapabilities(entry?.sensors, this.getCapabilities())) {
+    // Remember which sensor shows each plain reading, so a renumbered or newly found sensor
+    // can't take it over; an owner stays when its sensor is missing for a while (#122)
+    const stored = this.readingOwners();
+    const owners = { ...TasmotaDiscoveryPayload.readingOwners(entry?.sensors, stored), ...stored };
+    if (JSON.stringify(owners) !== JSON.stringify(stored)) await this.setStoreValue(READING_OWNERS, owners);
+    const options = TasmotaDiscoveryPayload.sensorReadingOptions(entry?.sensors, owners);
+    for (const cap of TasmotaDiscoveryPayload.missingSensorReadingCapabilities(entry?.sensors, this.getCapabilities(), owners)) {
       this.log(`Sensor reports ${cap}, adding it`);
       await this.addCapability(cap);
-      if (options[cap]) await this.setCapabilityOptions(cap, options[cap]);
     }
+    // Title each sub-capability with its sensor's current name, which Tasmota can renumber
+    for (const [cap, option] of Object.entries(options)) {
+      if (this.hasCapability(cap) && this.capabilityTitle(cap) !== option.title.en) await this.setCapabilityOptions(cap, option);
+    }
+  }
+
+  /** Which sensor shows each plain reading capability (#122), as stored at pairing or discovery */
+  private readingOwners(): ReadingOwners {
+    return (this.getStoreValue(READING_OWNERS) as ReadingOwners | null) ?? {};
   }
 
   /** Update settings (and MQTT routing, if the topic changed) from a discovery message. */
@@ -263,7 +276,7 @@ export default class TasmotaDeviceBase extends Homey.Device {
    */
   protected onTasmotaSensor(data: Record<string, unknown>): void {
     const app = this.homey.app as TasmotaMqttApp;
-    for (const [capability, value, sensor] of TasmotaDiscoveryPayload.sensorReadings(data, this.getCapabilities())) {
+    for (const [capability, value, sensor] of TasmotaDiscoveryPayload.sensorReadings(data, this.getCapabilities(), this.readingOwners())) {
       if (!this.hasCapability(capability) || this.getCapabilityValue(capability) === value) continue;
       this.setCapabilityValue(capability, value).catch(this.error);
       app.triggerReadingChanged(this, capability, value, sensor);
@@ -277,7 +290,7 @@ export default class TasmotaDeviceBase extends Homey.Device {
   readingChoices(): Array<{ name: string; id: string }> {
     const caps = this.getCapabilities();
     const sensors = (this.homey.app as TasmotaMqttApp).discoveryManager.getDevice(this.getSetting('mac') as string)?.sensors;
-    const fromDiscovery = new Map(TasmotaDiscoveryPayload.sensorReadingList(sensors).map((r) => [r.capability, r]));
+    const fromDiscovery = new Map(TasmotaDiscoveryPayload.sensorReadingList(sensors, this.readingOwners()).map((r) => [r.capability, r]));
     return SENSOR_READINGS.flatMap(({ capability, title }) => caps
       .filter((cap) => readingBase(cap) === capability)
       .map((cap) => {

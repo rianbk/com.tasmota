@@ -18,7 +18,8 @@ const settle = () => new Promise((r) => {
 
 const fixture = loadFixture('16.1.0', 'th-ds18b20x2');
 const sensorTopic = message(fixture, '/LWT').topic.replace(/LWT$/, 'SENSOR');
-const SECOND = 'measure_temperature.ds18b20_2';
+// Keyed by serial (Id), which doesn't change when Tasmota renumbers
+const SECOND = 'measure_temperature.ds18b20_0316a2795b5c';
 
 const card = (t: TestHomey, id: string) => t.homey.flow.getDeviceTriggerCard(id) as StubFlowCard;
 
@@ -57,7 +58,7 @@ describe('two DS18B20s on one device (#122)', () => {
     ]);
 
     // The same values again: nothing changed, nothing runs
-    t.receive(sensorTopic, { 'DS18B20-1': { Temperature: 21.5 }, 'DS18B20-2': { Temperature: 56.0 }, TempUnit: 'C' });
+    t.receive(sensorTopic, { 'DS18B20-1': { Id: '01144A0CB2AA', Temperature: 21.5 }, 'DS18B20-2': { Id: '0316A2795B5C', Temperature: 56.0 }, TempUnit: 'C' });
     await settle();
     expect(triggered).toHaveLength(2);
   });
@@ -75,16 +76,49 @@ describe('two DS18B20s on one device (#122)', () => {
     t.receiveFixture(fixture);
     const driver = await t.driver(TasmotaSwitchDriver);
     const [candidate] = await driver.onPairListDevices();
-    const old = { ...candidate, capabilities: candidate.capabilities.filter((c) => c !== SECOND), capabilitiesOptions: undefined };
+    const old = {
+      ...candidate, capabilities: candidate.capabilities.filter((c) => c !== SECOND), capabilitiesOptions: undefined, store: undefined,
+    };
     const device = await t.addDevice(driver, TasmotaSwitchDevice as never, old);
     await settle();
 
     expect(device.getCapabilities()).toContain(SECOND);
     expect(device.getCapabilityOptions(SECOND)).toEqual({ title: { en: 'Temperature (DS18B20-2)' } });
-    t.receive(sensorTopic, { 'DS18B20-1': { Temperature: 22.0 }, 'DS18B20-2': { Temperature: 58.0 }, TempUnit: 'C' });
+    t.receive(sensorTopic, { 'DS18B20-1': { Id: '01144A0CB2AA', Temperature: 22.0 }, 'DS18B20-2': { Id: '0316A2795B5C', Temperature: 58.0 }, TempUnit: 'C' });
     await settle();
     expect(device.getCapabilityValue('measure_temperature')).toBe(22);
     expect(device.getCapabilityValue(SECOND)).toBe(58);
+  });
+
+  it('a sensor added later and renumbering the others moves no reading (#122)', async () => {
+    const { t, device } = await paired();
+    // A new DS18B20 whose serial sorts first becomes DS18B20-1; the others become -2 and -3
+    const config = message(fixture, '/config');
+    const sensors = {
+      sn: {
+        Time: '2026-12-22T08:05:00',
+        'DS18B20-1': { Id: '00000A0C0001', Temperature: 30.0 },
+        'DS18B20-2': { Id: '01144A0CB2AA', Temperature: 21.0 },
+        'DS18B20-3': { Id: '0316A2795B5C', Temperature: 55.0 },
+        TempUnit: 'C',
+      },
+      ver: 1,
+    };
+    t.receive(config.topic, config.payload);
+    t.receive(message(fixture, '/sensors').topic, sensors);
+    await settle();
+
+    const NEW = 'measure_temperature.ds18b20_00000a0c0001';
+    expect(device.getCapabilities().filter((c) => c.startsWith('measure_temperature'))).toEqual(['measure_temperature', SECOND, NEW]);
+    expect(device.getCapabilityOptions(SECOND)).toEqual({ title: { en: 'Temperature (DS18B20-3)' } });
+    expect(device.getCapabilityOptions(NEW)).toEqual({ title: { en: 'Temperature (DS18B20-1)' } });
+
+    t.receive(sensorTopic, sensors.sn);
+    await settle();
+    // The plain reading stays with the sensor it showed at pairing (serial 01144A0CB2AA)
+    expect(device.getCapabilityValue('measure_temperature')).toBe(21);
+    expect(device.getCapabilityValue(SECOND)).toBe(55);
+    expect(device.getCapabilityValue(NEW)).toBe(30);
   });
 
   it('the Flow cards list each sensor by name, and run for the reading picked', async () => {

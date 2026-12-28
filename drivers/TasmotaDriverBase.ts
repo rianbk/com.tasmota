@@ -1,6 +1,6 @@
 import Homey from 'homey';
 import type TasmotaMqttApp from '../app.js';
-import { TasmotaDiscoveryPayload } from '../lib/TasmotaDiscoveryPayload.js';
+import { TasmotaDiscoveryPayload, READING_OWNERS } from '../lib/TasmotaDiscoveryPayload.js';
 
 export interface TasmotaPairDevice {
   name: string;
@@ -9,6 +9,8 @@ export interface TasmotaPairDevice {
   /** Titles for the sub-capabilities of extra sensors, e.g. "Temperature (DS18B20-2)" (#122) */
   capabilitiesOptions?: Record<string, { title: { en: string } }>;
   settings: Record<string, unknown>;
+  /** Which sensor shows each plain reading capability (#122) */
+  store?: Record<string, unknown>;
 }
 
 /**
@@ -44,10 +46,14 @@ export default class TasmotaDriverBase extends Homey.Driver {
     const candidates = Array.isArray(result) ? result : [result];
     // Name the sensor on each sub-capability a candidate has (#122)
     const app = this.homey.app as TasmotaMqttApp;
-    const options = TasmotaDiscoveryPayload.sensorReadingOptions(app.discoveryManager.getDevice(config.mac)?.sensors);
+    const sensors = app.discoveryManager.getDevice(config.mac)?.sensors;
+    const options = TasmotaDiscoveryPayload.sensorReadingOptions(sensors);
+    const owners = TasmotaDiscoveryPayload.readingOwners(sensors);
     for (const candidate of candidates) {
       const own = Object.fromEntries(Object.entries(options).filter(([cap]) => candidate.capabilities.includes(cap)));
       if (Object.keys(own).length > 0) candidate.capabilitiesOptions = own;
+      const shown = Object.fromEntries(Object.entries(owners).filter(([cap]) => candidate.capabilities.includes(cap)));
+      if (Object.keys(shown).length > 0) candidate.store = { [READING_OWNERS]: shown };
     }
     return candidates;
   }

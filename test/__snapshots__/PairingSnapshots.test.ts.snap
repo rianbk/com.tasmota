@@ -591,7 +591,7 @@ exports[`Tasmota 8.5.1 th-ds18b20x2 > pairing and commands 1`] = `
       "capabilities": [
         "onoff",
         "measure_temperature",
-        "measure_temperature.ds18b20_2",
+        "measure_temperature.ds18b20_0316a2795b5c",
         "measure_signal_strength",
         "measure_wifi_percent",
       ],
@@ -607,7 +607,7 @@ exports[`Tasmota 8.5.1 th-ds18b20x2 > pairing and commands 1`] = `
       },
       "valuesAfterSensors": {
         "measure_temperature": 21,
-        "measure_temperature.ds18b20_2": 55,
+        "measure_temperature.ds18b20_0316a2795b5c": 55,
         "onoff": false,
       },
     },
@@ -1262,7 +1262,7 @@ exports[`Tasmota 9.1.0 th-ds18b20x2 > pairing and commands 1`] = `
       "capabilities": [
         "onoff",
         "measure_temperature",
-        "measure_temperature.ds18b20_2",
+        "measure_temperature.ds18b20_0316a2795b5c",
         "measure_signal_strength",
         "measure_wifi_percent",
       ],
@@ -1278,7 +1278,7 @@ exports[`Tasmota 9.1.0 th-ds18b20x2 > pairing and commands 1`] = `
       },
       "valuesAfterSensors": {
         "measure_temperature": 21,
-        "measure_temperature.ds18b20_2": 55,
+        "measure_temperature.ds18b20_0316a2795b5c": 55,
         "onoff": false,
       },
     },
@@ -1944,7 +1944,7 @@ exports[`Tasmota 16.1.0 th-ds18b20x2 > pairing and commands 1`] = `
       "capabilities": [
         "onoff",
         "measure_temperature",
-        "measure_temperature.ds18b20_2",
+        "measure_temperature.ds18b20_0316a2795b5c",
         "measure_signal_strength",
         "measure_wifi_percent",
       ],
@@ -1960,7 +1960,7 @@ exports[`Tasmota 16.1.0 th-ds18b20x2 > pairing and commands 1`] = `
       },
       "valuesAfterSensors": {
         "measure_temperature": 21,
-        "measure_temperature.ds18b20_2": 55,
+        "measure_temperature.ds18b20_0316a2795b5c": 55,
         "onoff": false,
       },
     },

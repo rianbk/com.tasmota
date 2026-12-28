@@ -65,7 +65,7 @@ Readings come from the sensors discovery message and `tele/<topic>/SENSOR`, nest
 | `Battery`, `BatteryPercentage` | BLE sensors | `measure_battery` (%) | **No** | |
 | Motion and presence (`PIR`, LD2410 radar) | LD2410, PIR inputs | `alarm_motion`, `alarm_presence` | **No** | A PIR wired to a GPIO is a switch input, see below. |
 | Dew point, absolute humidity, gas resistance, analog (`ANALOG`), counters (`COUNTER`) | | | **Not planned** | No Homey system capability, or the meaning depends on what's wired up. |
-| Several sensors with the same reading (two DS18B20, a BME280 and an SHT3x) | sub-capabilities such as `measure_temperature.ds18b20_2` | **Yes** | The first sensor keeps the plain capability. Each other sensor gets its own, titled with its name ("Temperature (DS18B20-2)"). Homey makes no Flow cards for these, so the app adds "A sensor reading changed" and "A sensor reading is above", where you pick the reading by sensor (#122). |
+| Several sensors with the same reading (two DS18B20, a BME280 and an SHT3x) | sub-capabilities such as `measure_temperature.ds18b20_0316a2795b5c` | **Yes** | The first sensor keeps the plain capability. Each other sensor gets its own, titled with its name ("Temperature (DS18B20-2)"). DS18B20s are tracked by serial number, so adding one (which renumbers them in Tasmota) moves no reading. Homey makes no Flow cards for these, so the app adds "A sensor reading changed" and "A sensor reading is above", where you pick the reading by sensor (#122). |
 | ESP32 chip temperature (`SetOption146`) | | **Not planned** | Not a room reading, so the app leaves it out on purpose (#115). |
 
 ## Energy monitoring

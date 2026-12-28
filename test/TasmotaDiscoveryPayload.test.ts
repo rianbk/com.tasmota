@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  TasmotaDiscoveryPayload,
+  TasmotaDiscoveryPayload, sensorKey,
   LIGHT_DIMMER, LIGHT_CW, LIGHT_RGB, LIGHT_RGBCW,
   RELAY_LIGHT, RELAY_RELAY, RELAY_NONE, RELAY_SHUTTER,
   type SensorsPayload,
@@ -348,6 +348,21 @@ describe('getSensorKeys', () => {
 
   it('returns empty for null sensors', () => {
     expect(TasmotaDiscoveryPayload.getSensorKeys(null)).toEqual([]);
+  });
+});
+
+describe('sensorKey (#122)', () => {
+  it('uses the serial for sensors that report one, without the index Tasmota adds', () => {
+    expect(sensorKey('DS18B20-2', { Id: '0316A2795B5C', Temperature: 55 })).toBe('ds18b20_0316a2795b5c');
+    expect(sensorKey('DS18B20', { Id: '0316A2795B5C', Temperature: 55 })).toBe('ds18b20_0316a2795b5c');
+    expect(sensorKey('DS18B20_2', { Id: '0316A2795B5C' })).toBe('ds18b20_0316a2795b5c'); // SetOption64 1
+    expect(sensorKey('Outside1', { Id: '0316A2795B5C' })).toBe('outside1_0316a2795b5c'); // DS18Alias
+  });
+
+  it('uses the name for sensors without a serial', () => {
+    expect(sensorKey('BME280', { Temperature: 21 })).toBe('bme280');
+    expect(sensorKey('SHT3X-0x45', { Temperature: 21 })).toBe('sht3x_0x45');
+    expect(sensorKey('DS18B20', { Id: '', Temperature: 21 })).toBe('ds18b20');
   });
 });
 
