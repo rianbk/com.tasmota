@@ -18,6 +18,8 @@ Control your Tasmota-flashed devices directly from Homey using MQTT. Devices are
 
 Multi-relay devices (e.g., Sonoff Dual, 4CH) automatically create separate Homey devices per channel. A device with relays and a sensor (e.g. Sonoff THR320D, Sonoff TH, a 4CH with a DS18B20) shows the sensor's readings on one of them: the shutter if it has one, otherwise relay 1. Devices added with an earlier version pick the readings up automatically. The ESP32's own chip temperature (`SetOption146`) isn't shown as a reading. With `SetOption30 1` (relays shown as lights), each relay pairs as its own on/off light. On a device with relays and a dimmable light, the light pairs as its own Light device on its own output.
 
+With several sensors that report the same reading, such as two DS18B20s, the first sensor shows as the usual reading and each other one gets its own, named after the sensor ("Temperature (DS18B20-2)"). Use the **A sensor reading changed** and **A sensor reading is above** Flow cards to pick a reading by sensor.
+
 Battery sensors that use Tasmota's DeepSleep (Tasmota 13 or later) stay available while they sleep, showing the readings from their last wake-up. You can add them while they're asleep.
 
 The [support matrix](docs/support-matrix.md) lists what Tasmota offers, what Homey can show and what this app supports, including what isn't supported yet.

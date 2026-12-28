@@ -351,6 +351,10 @@ describe('getSensorKeys', () => {
   });
 });
 
+/** sensorReadings as [capability, value] pairs, without the sensor name */
+const readings = (data: Record<string, unknown>, capabilities?: string[]) => TasmotaDiscoveryPayload
+  .sensorReadings(data, capabilities).map(([capability, value]) => [capability, value]);
+
 describe('sensor readings on relay devices (#115)', () => {
   const payload = (overrides: Record<string, unknown>) => new TasmotaDiscoveryPayload(makeRaw({ lt_st: 0, ...overrides }));
 
@@ -359,29 +363,29 @@ describe('sensor readings on relay devices (#115)', () => {
       Time: '', SI7021: { Temperature: 20.6 }, ENERGY: { Voltage: 230 }, ESP32: { Temperature: 48.3 }, Switch1: 'ON', TempUnit: 'C',
     };
     expect(TasmotaDiscoveryPayload.getSensorKeys({ sn, ver: 1 })).toEqual(['SI7021']);
-    expect(TasmotaDiscoveryPayload.sensorReadings(sn)).toEqual([['measure_temperature', 20.6]]);
+    expect(readings(sn)).toEqual([['measure_temperature', 20.6]]);
   });
 
   it('reads each sensor in message order, converting units', () => {
-    expect(TasmotaDiscoveryPayload.sensorReadings({
+    expect(readings({
       SI7021: { Temperature: 20.6, Humidity: 55.4, DewPoint: 11.2 }, SR04: { Distance: 123.4 },
     })).toEqual([['measure_temperature', 20.6], ['measure_humidity', 55.4], ['measure_distance', 1.234]]);
   });
 
   it('converts °F (SetOption8) to °C and mmHg or inHg (SetOption24) to hPa (#121)', () => {
-    expect(TasmotaDiscoveryPayload.sensorReadings({
+    expect(readings({
       BME280: { Temperature: 70.7, Humidity: 45.2, Pressure: 760.0 }, PressureUnit: 'mmHg', TempUnit: 'F',
     })).toEqual([['measure_temperature', 21.5], ['measure_humidity', 45.2], ['measure_pressure', 1013.2]]);
-    expect(TasmotaDiscoveryPayload.sensorReadings({
+    expect(readings({
       BME280: { Pressure: 29.92 }, PressureUnit: 'inHg',
     })).toEqual([['measure_pressure', 1013.2]]);
   });
 
   it('leaves °C and hPa as they are, and an unknown pressure unit as hPa', () => {
-    expect(TasmotaDiscoveryPayload.sensorReadings({
+    expect(readings({
       BME280: { Temperature: 21.5, Pressure: 1013.2 }, PressureUnit: 'hPa', TempUnit: 'C',
     })).toEqual([['measure_temperature', 21.5], ['measure_pressure', 1013.2]]);
-    expect(TasmotaDiscoveryPayload.sensorReadings({ BME280: { Pressure: 1013.2 }, PressureUnit: 'xyz' }))
+    expect(readings({ BME280: { Pressure: 1013.2 }, PressureUnit: 'xyz' }))
       .toEqual([['measure_pressure', 1013.2]]);
   });
 

@@ -18,6 +18,17 @@ import { EventEmitter } from 'node:events';
 type Listener = (value: unknown, opts: Record<string, unknown>) => Promise<void> | void;
 type MultiListener = (values: Record<string, unknown>, opts: Record<string, unknown>) => Promise<void> | void;
 
+/** A Flow card: records its listeners, and the triggers it was asked to run */
+export interface StubFlowCard {
+  id: string;
+  runListener?: (args: never, state?: never) => Promise<unknown>;
+  autocomplete: Record<string, (query: string, args: never) => Promise<unknown>>;
+  triggered: Array<{ device: unknown; tokens: Record<string, unknown>; state: Record<string, unknown> }>;
+  registerRunListener(fn: (args: never, state?: never) => Promise<unknown>): StubFlowCard;
+  registerArgumentAutocompleteListener(arg: string, fn: (query: string, args: never) => Promise<unknown>): StubFlowCard;
+  trigger(device: unknown, tokens: Record<string, unknown>, state: Record<string, unknown>): Promise<void>;
+}
+
 /** The parts of `this.homey` the app uses */
 export interface StubHomey {
   app: unknown;
@@ -26,7 +37,9 @@ export interface StubHomey {
     set(key: string, value: unknown): void;
   };
   flow: {
-    getActionCard(id: string): { id: string; runListener?: (args: never) => Promise<unknown>; registerRunListener(fn: (args: never) => Promise<unknown>): unknown };
+    getActionCard(id: string): StubFlowCard;
+    getConditionCard(id: string): StubFlowCard;
+    getDeviceTriggerCard(id: string): StubFlowCard;
   };
   notifications: { created: string[]; createNotification(options: { excerpt: string | undefined }): Promise<void> };
   // eslint-disable-next-line no-use-before-define -- Driver is declared below, as in the SDK
@@ -76,6 +89,7 @@ interface DeviceInit {
   settings?: Record<string, unknown>;
   capabilities?: string[];
   capabilityValues?: Record<string, unknown>;
+  capabilitiesOptions?: Record<string, Record<string, unknown>>;
   store?: Record<string, unknown>;
 }
 
@@ -101,6 +115,7 @@ class Device extends SimpleClass {
     this.values = Object.fromEntries(this.capabilities.map((c) => [c, null]));
     Object.assign(this.values, init.capabilityValues);
     this.store = { ...init.store };
+    this.capabilitiesOptions = { ...init.capabilitiesOptions };
   }
 
   async onInit(): Promise<void> {}
@@ -164,6 +179,18 @@ class Device extends SimpleClass {
 
   async setStoreValue(key: string, value: unknown): Promise<void> {
     this.store[key] = value;
+  }
+
+  capabilitiesOptions: Record<string, Record<string, unknown>> = {};
+
+  getCapabilityOptions(cap: string): Record<string, unknown> {
+    if (!this.capabilities.includes(cap)) throw new Error(`Invalid Capability: ${cap}`);
+    return { ...this.capabilitiesOptions[cap] };
+  }
+
+  async setCapabilityOptions(cap: string, options: Record<string, unknown>): Promise<void> {
+    if (!this.capabilities.includes(cap)) throw new Error(`Invalid Capability: ${cap}`);
+    this.capabilitiesOptions[cap] = { ...options };
   }
 
   getCapabilityValue(cap: string): unknown {

@@ -1,7 +1,9 @@
 import Homey from 'homey';
 import type TasmotaMqttApp from '../app.js';
 import type TasmotaDriverBase from './TasmotaDriverBase.js';
-import { TasmotaDiscoveryPayload, type SensorsPayload } from '../lib/TasmotaDiscoveryPayload.js';
+import {
+  TasmotaDiscoveryPayload, type SensorsPayload, SENSOR_READINGS, readingBase,
+} from '../lib/TasmotaDiscoveryPayload.js';
 import {
   buildTopic, buildBaseTopic, type TopicParts, PREFIX_CMND, PREFIX_STAT, PREFIX_TELE,
 } from '../lib/TopicBuilder.js';
@@ -72,9 +74,11 @@ export default class TasmotaDeviceBase extends Homey.Device {
     const output = entry?.config?.readingsOutput();
     const driver = this.driver as unknown as TasmotaDriverBase;
     if (!output || !driver.outputsOf(this.getSettings()).includes(output)) return;
+    const options = TasmotaDiscoveryPayload.sensorReadingOptions(entry?.sensors);
     for (const cap of TasmotaDiscoveryPayload.missingSensorReadingCapabilities(entry?.sensors, this.getCapabilities())) {
       this.log(`Sensor reports ${cap}, adding it`);
       await this.addCapability(cap);
+      if (options[cap]) await this.setCapabilityOptions(cap, options[cap]);
     }
   }
 
@@ -258,9 +262,37 @@ export default class TasmotaDeviceBase extends Homey.Device {
    * Subclasses that override it call super.
    */
   protected onTasmotaSensor(data: Record<string, unknown>): void {
-    for (const [capability, value] of TasmotaDiscoveryPayload.sensorReadings(data)) {
-      if (this.hasCapability(capability)) this.setCapabilityValueIfChanged(capability, value);
+    const app = this.homey.app as TasmotaMqttApp;
+    for (const [capability, value, sensor] of TasmotaDiscoveryPayload.sensorReadings(data, this.getCapabilities())) {
+      if (!this.hasCapability(capability) || this.getCapabilityValue(capability) === value) continue;
+      this.setCapabilityValue(capability, value).catch(this.error);
+      app.triggerReadingChanged(this, capability, value, sensor);
     }
+  }
+
+  /**
+   * The device's sensor readings for the reading Flow cards (#122): "Temperature", or with
+   * several sensors "Temperature (BME280)" and "Temperature (SHT3X)".
+   */
+  readingChoices(): Array<{ name: string; id: string }> {
+    const caps = this.getCapabilities();
+    const sensors = (this.homey.app as TasmotaMqttApp).discoveryManager.getDevice(this.getSetting('mac') as string)?.sensors;
+    const fromDiscovery = new Map(TasmotaDiscoveryPayload.sensorReadingList(sensors).map((r) => [r.capability, r]));
+    return SENSOR_READINGS.flatMap(({ capability, title }) => caps
+      .filter((cap) => readingBase(cap) === capability)
+      .map((cap) => {
+        const several = caps.some((c) => c !== cap && readingBase(c) === capability);
+        const sensor = fromDiscovery.get(cap)?.sensor;
+        const named = this.capabilityTitle(cap) ?? (several && sensor ? `${title} (${sensor})` : title);
+        return { name: named, id: cap };
+      }));
+  }
+
+  /** The title set on a sub-capability, if any */
+  private capabilityTitle(cap: string): string | undefined {
+    if (!cap.includes('.')) return undefined;
+    const { title } = this.getCapabilityOptions(cap) as { title?: { en?: string } | string };
+    return typeof title === 'string' ? title : title?.en;
   }
 
   /** Override in subclass to handle other MQTT messages */

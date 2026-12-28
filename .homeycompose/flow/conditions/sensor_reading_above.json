@@ -1,0 +1,30 @@
+{
+  "title": {
+    "en": "A sensor reading is above a value"
+  },
+  "titleFormatted": {
+    "en": "[[reading]] !{{is|isn't}} above [[value]]"
+  },
+  "hint": {
+    "en": "For devices with several sensors, such as two DS18B20s: pick which sensor's reading."
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=tasmota_sensor|tasmota_switch|tasmota_shutter"
+    },
+    {
+      "type": "autocomplete",
+      "name": "reading",
+      "title": { "en": "Reading" },
+      "placeholder": { "en": "Temperature (DS18B20-2)" }
+    },
+    {
+      "type": "number",
+      "name": "value",
+      "title": { "en": "Value" },
+      "placeholder": { "en": "25" }
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import Homey from 'homey';
 import { MqttClient, type MqttConnectionOptions } from './lib/MqttClient.js';
 import { DiscoveryManager } from './lib/DiscoveryManager.js';
+import type TasmotaDeviceBase from './drivers/TasmotaDeviceBase.js';
 
 /**
  * How long the broker can be unreachable before every device is marked
@@ -24,10 +25,39 @@ export default class TasmotaMqttApp extends Homey.App {
   discoveryManager!: DiscoveryManager;
   lastMqttError: string | null = null;
   private brokerDownTimer: NodeJS.Timeout | null = null;
+  private readingChangedCard!: Homey.FlowCardTriggerDevice;
+
+  /**
+   * "A sensor reading changed" and "A sensor reading is above" (#122): Homey makes no Flow cards
+   * for sub-capabilities, so a device's extra sensors (a second DS18B20) are picked here by name.
+   */
+  private registerReadingCards(): void {
+    type ReadingArgs = { device: TasmotaDeviceBase; reading: { id: string }; value?: number };
+    const choices = async (query: string, args: ReadingArgs) => args.device.readingChoices()
+      .filter((choice) => choice.name.toLowerCase().includes(query.toLowerCase()));
+
+    this.readingChangedCard = this.homey.flow.getDeviceTriggerCard('sensor_reading_changed');
+    this.readingChangedCard.registerRunListener(async (args: ReadingArgs, state: { capability: string }) => args.reading.id === state.capability);
+    this.readingChangedCard.registerArgumentAutocompleteListener('reading', choices);
+
+    const above = this.homey.flow.getConditionCard('sensor_reading_above');
+    above.registerRunListener(async (args: ReadingArgs) => {
+      if (!args.device.hasCapability(args.reading.id)) return false;
+      const value = args.device.getCapabilityValue(args.reading.id);
+      return typeof value === 'number' && value > (args.value ?? 0);
+    });
+    above.registerArgumentAutocompleteListener('reading', choices);
+  }
+
+  /** Run "A sensor reading changed" for one reading of a device */
+  triggerReadingChanged(device: TasmotaDeviceBase, capability: string, value: number, sensor: string): void {
+    this.readingChangedCard.trigger(device, { value, sensor }, { capability }).catch(this.error);
+  }
 
   async onInit(): Promise<void> {
     this.mqttClient = new MqttClient();
     this.discoveryManager = new DiscoveryManager(this.mqttClient);
+    this.registerReadingCards();
 
     this.mqttClient.on('connected', () => {
       this.log('MQTT connected');

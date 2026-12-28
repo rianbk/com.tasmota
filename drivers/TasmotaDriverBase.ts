@@ -1,11 +1,13 @@
 import Homey from 'homey';
 import type TasmotaMqttApp from '../app.js';
-import type { TasmotaDiscoveryPayload } from '../lib/TasmotaDiscoveryPayload.js';
+import { TasmotaDiscoveryPayload } from '../lib/TasmotaDiscoveryPayload.js';
 
 export interface TasmotaPairDevice {
   name: string;
   data: { id: string };
   capabilities: string[];
+  /** Titles for the sub-capabilities of extra sensors, e.g. "Temperature (DS18B20-2)" (#122) */
+  capabilitiesOptions?: Record<string, { title: { en: string } }>;
   settings: Record<string, unknown>;
 }
 
@@ -39,7 +41,15 @@ export default class TasmotaDriverBase extends Homey.Driver {
   candidatesFor(config: TasmotaDiscoveryPayload): TasmotaPairDevice[] {
     const result = this.filterDevice(config);
     if (!result) return [];
-    return Array.isArray(result) ? result : [result];
+    const candidates = Array.isArray(result) ? result : [result];
+    // Name the sensor on each sub-capability a candidate has (#122)
+    const app = this.homey.app as TasmotaMqttApp;
+    const options = TasmotaDiscoveryPayload.sensorReadingOptions(app.discoveryManager.getDevice(config.mac)?.sensors);
+    for (const candidate of candidates) {
+      const own = Object.fromEntries(Object.entries(options).filter(([cap]) => candidate.capabilities.includes(cap)));
+      if (Object.keys(own).length > 0) candidate.capabilitiesOptions = own;
+    }
+    return candidates;
   }
 
   /** Whether this driver would still pair a device with these settings from a discovery message (#112) */

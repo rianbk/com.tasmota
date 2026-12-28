@@ -1,0 +1,38 @@
+{
+  "title": {
+    "en": "A sensor reading changed"
+  },
+  "titleFormatted": {
+    "en": "[[reading]] changed"
+  },
+  "hint": {
+    "en": "For devices with several sensors, such as two DS18B20s: pick which sensor's reading."
+  },
+  "tokens": [
+    {
+      "name": "value",
+      "type": "number",
+      "title": { "en": "Value" },
+      "example": 21.5
+    },
+    {
+      "name": "sensor",
+      "type": "string",
+      "title": { "en": "Sensor" },
+      "example": { "en": "DS18B20-2" }
+    }
+  ],
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=tasmota_sensor|tasmota_switch|tasmota_shutter"
+    },
+    {
+      "type": "autocomplete",
+      "name": "reading",
+      "title": { "en": "Reading" },
+      "placeholder": { "en": "Temperature (DS18B20-2)" }
+    }
+  ]
+}

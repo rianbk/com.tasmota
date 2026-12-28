@@ -10,7 +10,7 @@ import type TasmotaDriverBase from '../../drivers/TasmotaDriverBase.js';
 import type { TasmotaPairDevice } from '../../drivers/TasmotaDriverBase.js';
 import type TasmotaDeviceBase from '../../drivers/TasmotaDeviceBase.js';
 import type {
-  Device, Driver, StubHomey, DeviceInit,
+  Device, Driver, StubHomey, StubFlowCard, DeviceInit,
 } from './homey-stub.js';
 import type { TasmotaFixture } from './fixtures.js';
 
@@ -57,7 +57,29 @@ function createStubHomey(settings: Record<string, unknown>): StubHomey {
       settingsEmitter.emit('set', key);
     },
   });
-  const cards = new Map<string, ReturnType<StubHomey['flow']['getActionCard']>>();
+  const cards = new Map<string, StubFlowCard>();
+  const card = (id: string): StubFlowCard => {
+    if (!cards.has(id)) {
+      const c: StubFlowCard = {
+        id,
+        autocomplete: {},
+        triggered: [],
+        registerRunListener(fn) {
+          c.runListener = fn;
+          return c;
+        },
+        registerArgumentAutocompleteListener(arg, fn) {
+          c.autocomplete[arg] = fn;
+          return c;
+        },
+        async trigger(device, tokens, state) {
+          c.triggered.push({ device, tokens, state });
+        },
+      };
+      cards.set(id, c);
+    }
+    return cards.get(id)!;
+  };
   const drivers: Record<string, Driver> = {};
   return {
     app: undefined as never,
@@ -70,20 +92,9 @@ function createStubHomey(settings: Record<string, unknown>): StubHomey {
     },
     settings: settingsEmitter,
     flow: {
-      getActionCard(id) {
-        if (!cards.has(id)) {
-          const card = {
-            id,
-            runListener: undefined as ((args: never) => Promise<unknown>) | undefined,
-            registerRunListener(fn: (args: never) => Promise<unknown>) {
-              card.runListener = fn;
-              return card;
-            },
-          };
-          cards.set(id, card);
-        }
-        return cards.get(id)!;
-      },
+      getActionCard: card,
+      getConditionCard: card,
+      getDeviceTriggerCard: card,
     },
     // Look the timers up on each call, so vi.useFakeTimers() applies. This
     // stands in for Homey's own timers, so the global-timers rule doesn't apply.

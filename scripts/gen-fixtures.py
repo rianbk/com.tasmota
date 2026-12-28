@@ -94,6 +94,12 @@ DEVICES = {
                              bat=1, dslp=1, lwt='Offline', since='16.1.0',
                              sn={'Time': '2026-12-22T08:00:00', 'BME280': {'Temperature': 14.2, 'Humidity': 71.5, 'DewPoint': 9.1,
                                  'Pressure': 1009.8}, 'PressureUnit': 'hPa', 'TempUnit': 'C'}),
+    # Two DS18B20s on one relay device (#122): with more than one, the driver names them
+    # DS18B20-1, DS18B20-2 (IndexSeparator '-', SetOption64 0) and adds each one's Id
+    # (xsns_05_ds18x20.ino)
+    'th-ds18b20x2': dict(md='Sonoff TH', mac='DC4F22A1B2D3', fn=['Boiler'], power=1, lt_st=0, ifan=False, shutters=0,
+                         sn={'Time': '2026-12-22T08:00:00', 'DS18B20-1': {'Id': '01144A0CB2AA', 'Temperature': 21.0},
+                             'DS18B20-2': {'Id': '0316A2795B5C', 'Temperature': 55.0}, 'TempUnit': 'C'}),
     'thr320d-shutter': dict(md='Sonoff THR320D', mac='DC4F22A1B2D1', fn=['Table', 'Table 2'], power=2, lt_st=0, ifan=False,
                             shutters=1, sn={'Time': '2026-12-22T08:00:00',
                                 'Shutter1': {'Position': 0, 'Direction': 0, 'Target': 0, 'Tilt': 0},

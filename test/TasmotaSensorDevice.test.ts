@@ -63,15 +63,16 @@ describe('TasmotaSensorDevice sensor parsing', () => {
     expect(device.setCapabilityValueSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('reads from multiple sensor keys', async () => {
+  it('two sensors with the same reading: the first keeps the plain capability (#122)', async () => {
     const device = await createMockDevice();
     device.onTasmotaSensor({
       BME280: { Temperature: 23.1, Humidity: 21.2, Pressure: 1013.6 },
       SHT3X: { Temperature: 20.0, Humidity: 25.0 },
     });
-    // Both sensors update — last one wins for overlapping fields
-    expect(device.setCapabilityValueSpy).toHaveBeenCalledWith('measure_pressure', 1013.6);
-    expect(device.setCapabilityValueSpy).toHaveBeenCalledTimes(5);
+    // The SHT3X has no sub-capability of its own here, so it doesn't overwrite the BME280
+    expect(device.setCapabilityValueSpy.mock.calls).toEqual([
+      ['measure_temperature', 23.1], ['measure_humidity', 21.2], ['measure_pressure', 1013.6],
+    ]);
   });
 
   it('skips sensor if capability not present', async () => {
