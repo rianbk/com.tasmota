@@ -42,6 +42,7 @@ End-to-end testing on a real Homey (old vs new build, simulated devices, cleanup
 - **Reserved setting ids** — a driver setting id must not start with `homey:`, `zw_`, `zb_`, `mtr_`, `thread_`, `zone_`, `energy_`, `satellite_mode_` or `homekit_` ([settings](https://apps.developer.homey.app/the-basics/devices/settings)). `homey app validate` doesn't catch it; Homey only logs "invalid setting id" at run time
 - **Don't redefine system capabilities** — a custom capability with a system ID (e.g. `fan_speed`) replaces Homey's definition and loses its Flow cards (#55). Check homey-lib `assets/capability/capabilities/` first
 - **English only** — single locale (`en`), no other locale files
+- **Support matrix** — `docs/support-matrix.md` says what Tasmota offers, what Homey can show and what the app supports. Update it in the same PR when support changes
 - **Reference** — [Homey App SDK docs](https://apps.developer.homey.app/), [SDK v3 type definitions](https://apps-sdk-v3.developer.homey.app/)
 
 ## Architecture

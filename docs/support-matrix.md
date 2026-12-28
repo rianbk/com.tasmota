@@ -1,0 +1,104 @@
+# Support matrix
+
+What Tasmota offers, what Homey can represent, and what this app supports today. Use it to answer "does my device work?" and to choose what to build next.
+
+Sources: Tasmota v16.1.0 firmware source and the [Tasmota docs](https://tasmota.github.io/docs/), the Homey [system capabilities](https://github.com/athombv/homey-lib/tree/master/assets/capability/capabilities) and the [Homey Apps SDK docs](https://apps.developer.homey.app/). This app only maps a Tasmota reading or feature to Homey when Homey has a system capability or device class for it, so it gets Homey's own Flow cards, Insights and Energy support.
+
+**Status:** **Yes** supported · **Partial** works with limits (see notes) · **No** not yet, could be built · **Not planned** no good Homey equivalent, or Homey already covers it another way. Issue numbers link to GitHub.
+
+When you change what the app supports, update this file in the same PR.
+
+## Device types
+
+Tasmota describes each device in its discovery message (`tasmota/discovery/<MAC>/config`, `xdrv_12_discovery.ino`).
+
+| Tasmota | Homey | App | Notes |
+|---|---|---|---|
+| Relay (`rl` 1) | class `socket`, `onoff` | **Yes** | One Homey device per relay. `PowerOnState` setting. |
+| Relay shown as a light (`rl` 1 with `SetOption30 1`) | class `light`, `onoff` | **Yes** | Each relay pairs as an on/off light. |
+| PWM light (`rl` 2, `lt_st` 1 to 5) | class `light`, `dim`, `light_temperature`, `light_hue`, `light_saturation`, `light_mode` | **Yes** | Dimmer, CCT, RGB, RGBW, RGBCW. On a device with relays the light gets its own output (#86). |
+| Shutter (`rl` 3, `sht`) | class `blinds`, `windowcoverings_set`, `windowcoverings_state`, `windowcoverings_tilt_set` | **Partial** | Position, direction and tilt for shutter 1. A device with several shutters (`ShutterRelay2` and up) only shows the first. |
+| Sonoff iFan02/03/04 (`if`) | class `fan`, `onoff`, `fan_speed` | **Yes** | The iFan's light pairs as a Light device. "Set fan speed to" Flow action. |
+| Fans other than the iFan (TuyaMCU fans, PWM fans) | class `fan`, `fan_speed` | **No** | Tasmota doesn't identify them as fans in discovery, so they pair by their relay or light. |
+| Sensor-only device (all `rl` 0) | class `sensor` | **Yes** | Readings below. |
+| Relay or shutter device with a sensor (Sonoff TH, THR320D, a 4CH with a DS18B20) | readings on the relay or shutter device | **Yes** | Readings go on the shutter, or relay 1, so they appear once (#115). |
+| TuyaMCU devices (`ty` 1) | | **Partial** | They pair by their relays and lights like any other device. The app doesn't read the `ty` flag. Not tested on real TuyaMCU dimmers. |
+| Battery and deep-sleep devices (`bat`, `dslp`) | `measure_battery` | **No** | A deep-sleep device publishes `Offline` on its LWT before every sleep, and the app then marks it unavailable until it wakes. The app should keep it available and show its readings from each wake-up. |
+| Zigbee bridge (Zigbee2Tasmota) | | **Not planned** | Homey Pro has Zigbee built in. |
+| RF bridge (Sonoff RF Bridge), IR send and receive | | **Not planned** | Not in discovery, and every remote is different. Could be revisited if people ask. |
+| Thermostat driver, ESP32 camera, Berry scripts | | **Not planned** | |
+
+## Lights
+
+| Tasmota | Homey | App | Notes |
+|---|---|---|---|
+| On/off, dimmer | `onoff`, `dim` | **Yes** | `dim` 0 turns off. Turning on at 0 % queries the real level (#90). |
+| Colour temperature, including `SetOption82` range | `light_temperature` | **Yes** | |
+| RGB, RGBW, RGBCW, linked or unlinked white (`lk`) | `light_hue`, `light_saturation`, `light_mode` | **Yes** | Colour changes while off don't turn the light on. |
+| `Fade`, `Speed` | device settings | **Yes** | |
+| `SetOption68` (each PWM channel as its own light) | one `dim` light per channel | **No** | The app doesn't read `SetOption68`. What such a controller pairs as today hasn't been checked. |
+| Light schemes and effects (`Scheme`) | | **Not planned** | Homey has no system capability for effects. |
+
+## Sensor readings
+
+Readings come from the sensors discovery message and `tele/<topic>/SENSOR`, nested under the sensor's name (`{"BME280":{"Temperature":21.5}}`). JSON keys are from `tasmota/include/i18n.h`.
+
+| Tasmota key | Example sensors | Homey | App | Notes |
+|---|---|---|---|---|
+| `Temperature` | DS18B20, DHT22, BME280, SHT3x, SI7021 | `measure_temperature` (°C) | **Partial** | Assumes °C. With `SetOption8 1` Tasmota reports °F (`TempUnit` in the message), and the app shows that number as °C. |
+| `Humidity` | DHT22, BME280, SHT3x | `measure_humidity` (%) | **Yes** | |
+| `Pressure` | BME280, BMP280 | `measure_pressure` (mbar = hPa) | **Partial** | Assumes hPa. With `SetOption24 1` Tasmota reports mmHg or inHg (`PressureUnit`), and the app shows that number as hPa. |
+| `Illuminance` | TSL2561, MAX44009, BH1750 | `measure_luminance` (lx) | **Yes** | #104 |
+| `CarbonDioxide` | SCD30, SCD40, MH-Z19 | `measure_co2` (ppm) | **Yes** | #104 |
+| `PM1`, `PM2.5`, `PM10` | PMS5003, SDS011, SPS30 | `measure_pm1`, `measure_pm25`, `measure_pm10` (µg/m³) | **Yes** | #104 |
+| `UvIndex` | VEML6070, VEML6075 | `measure_ultraviolet` | **Yes** | #104 |
+| `Distance` | SR04, VL53L0X | `measure_distance` (m) | **Yes** | Converted from cm. |
+| `eCO2` | CCS811, SGP30, ENS16x | `measure_co2` (ppm) | **No** | An estimate from VOC, not a true CO2 reading. Map only if people ask. |
+| `TVOC` | SGP30, CCS811, AGS02MA | `measure_tvoc` (µg/m³) | **Not planned** | Tasmota reports ppb, and converting to µg/m³ depends on the gas mix (#104). |
+| `VOC` (index) | SEN5x | `measure_tvoc_index` | **No** | Both are a unitless index. |
+| `NOx` (index) | SEN5x | | **Not planned** | Tasmota reports an index. Homey's `measure_nox` is µg/m³. |
+| `Formaldehyde` | SEN6x | `measure_ch2o` (µg/m³) | **No** | Unit to check in the driver before mapping. |
+| `Moisture` | Chirp, Mi Flora (BLE) | `measure_moisture` (%) | **No** | |
+| `pH` | EZO pH, NeoPool | `measure_ph` | **No** | |
+| `Weight` | HX711 scales | `measure_weight` (g) | **No** | Tasmota reports kg, so it needs converting to g. |
+| `Battery`, `BatteryPercentage` | BLE sensors | `measure_battery` (%) | **No** | |
+| Motion and presence (`PIR`, LD2410 radar) | LD2410, PIR inputs | `alarm_motion`, `alarm_presence` | **No** | A PIR wired to a GPIO is a switch input, see below. |
+| Dew point, absolute humidity, gas resistance, analog (`ANALOG`), counters (`COUNTER`) | | | **Not planned** | No Homey system capability, or the meaning depends on what's wired up. |
+| Several sensors with the same reading (two DS18B20, a BME280 and an SHT3x) | sub-capabilities such as `measure_temperature.ds18b20_2` | **Partial** | The device has one capability per reading, so the last sensor in each message wins and the value alternates between sensors. |
+| ESP32 chip temperature (`SetOption146`) | | **Not planned** | Not a room reading, so the app leaves it out on purpose (#115). |
+
+## Energy monitoring
+
+Energy readings come from the `ENERGY` object in `tele/<topic>/SENSOR` (`xdrv_03_energy.ino`).
+
+| Tasmota key | Homey | App | Notes |
+|---|---|---|---|
+| `Power` | `measure_power` (W) | **Yes** | Per relay on multi-channel meters such as the Shelly 2.5 (#103). |
+| `Total` | `meter_power` (kWh) | **Partial** | On a multi-channel meter, per relay only with `SetOption129 1`. Otherwise a setting asks the user to choose (#106). |
+| `Voltage`, `Current` | `measure_voltage`, `measure_current` | **Partial** | Per channel. On a 3-phase meter with one relay, the per-phase values are left out (#103). |
+| `ExportActive` (energy sent to the grid) | `meter_power.exported` with the `meterPowerExportedCapability` energy setting | **No** | For solar inverters and batteries on a Tasmota meter. |
+| Whole-house meters (Tasmota SML smart meter reader, current clamps) | `cumulative` energy setting | **No** | Would let Homey Energy treat the meter as the house total. |
+| `Today`, `Yesterday` | | **Not planned** | Homey Energy works these out from `meter_power`. |
+| `Factor`, `ApparentPower`, `ReactivePower`, `Frequency` | | **Not planned** | Homey has no system capability for power factor or apparent and reactive power. `measure_frequency` is generic, so frequency could be revisited. |
+
+## Buttons and switch inputs
+
+| Tasmota | Homey | App | Notes |
+|---|---|---|---|
+| Buttons with `SetOption73 1` (`btn` in discovery). Tasmota sends `{"Button1":{"Action":"SINGLE"}}` (`DOUBLE`, `TRIPLE`, `QUAD`, `PENTA`, `HOLD`) instead of switching the relay | Flow trigger "button pressed" with the press type | **No** | Use a wall button for scenes. Home Assistant's Tasmota integration supports this. |
+| Switch inputs with `SetOption114 1` (`swc` switch mode, `swn` name). Tasmota sends `{"Switch1":{"Action":"ON"}}` | `alarm_contact` or `alarm_motion` by switch mode, or a Flow trigger | **No** | For door contacts, PIRs and wall switches wired to a GPIO. |
+| Buttons and switches without those SetOptions | | **Yes** | They switch the relay inside Tasmota, and Homey sees the new state. |
+
+## Connection, topics and settings
+
+| Tasmota | Homey | App | Notes |
+|---|---|---|---|
+| Native discovery (`SetOption19 0`, Tasmota 9.1+) | pairing list | **Yes** | Tasmota 8.5.1 discovery pairs everything as a switch. |
+| Home Assistant discovery (`SetOption19 1`) | | **Not planned** | Removed from current Tasmota. |
+| LWT online and offline | device available or unavailable | **Yes** | Also unavailable while the broker is down (#95). |
+| Custom FullTopic and prefixes, including `/` | | **Yes** | #91, #99 |
+| `SetOption4 1` (replies on `stat/<topic>/<COMMAND>` instead of `RESULT`) | | **No** | The app reads `RESULT` and `STATE`, so with this set it misses command replies until the next telemetry. Not tested. |
+| MQTT over TLS | | **Yes** | |
+| Signal strength | `measure_signal_strength` and Wi-Fi % | **Yes** | |
+| Discovery changes after pairing (template or SetOption changed) | device warning | **Yes** | #112 |
+| Firmware version | device setting | **Yes** | Read-only. There's no "new Tasmota version" trigger. |
