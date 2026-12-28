@@ -40,12 +40,12 @@ End-to-end testing on a real Homey (old vs new build, simulated devices, cleanup
 - **ES module imports require `.js` extension** — even for `.ts` source files
 - **Node.js 22 runtime** — Homey runs apps on Node 22 from v12.9.0, the app's minimum (`compatibility`). `@types/node` stays on 22 (Dependabot ignores its majors) so newer Node APIs fail to compile. The build target stays `es2021`; changing it changes emitted class-field semantics
 - **Reserved setting ids** — a driver setting id must not start with `homey:`, `zw_`, `zb_`, `mtr_`, `thread_`, `zone_`, `energy_`, `satellite_mode_` or `homekit_` ([settings](https://apps.developer.homey.app/the-basics/devices/settings)). `homey app validate` doesn't catch it; Homey only logs "invalid setting id" at run time
-- **`getCapabilityOptions()` throws** — for a capability with no options set, such as one just added, Homey throws "Invalid Capability" (found on a real Homey, #122). Catch it, or set options before reading them. The test stub does the same
-- **Retained messages arrive before devices register** — on app start the broker replays retained LWT and discovery while devices are still initialising, so a device can miss its retained LWT. Devices recover with a state query; one that can't answer (a deep-sleep device asleep) needs another signal, such as its discovery (#123)
-- **Document limits and quirks where they'll be read** — a user-facing limit a PR introduces goes in the README (troubleshooting) or `docs/support-matrix.md`; a Homey or SDK quirk found while testing goes in these Rules or `docs/testing-on-homey.md`; not only in the PR description
+- **`getCapabilityOptions()` throws**: for a capability with no options set, such as one just added, Homey throws "Invalid Capability" (found on a real Homey, #122). Catch it, or set options before reading them. The test stub does the same
+- **Retained messages arrive before devices register**: on app start the broker replays retained LWT and discovery while devices are still initialising, so a device can miss its retained LWT. Devices recover with a state query; one that can't answer (a deep-sleep device asleep) needs another signal, such as its discovery (#123)
+- **Document limits and quirks where they'll be read**: a user-facing limit a PR introduces goes in the README (troubleshooting) or `docs/support-matrix.md`; a Homey or SDK quirk found while testing goes in these Rules or `docs/testing-on-homey.md`; not only in the PR description
 - **Don't redefine system capabilities** — a custom capability with a system ID (e.g. `fan_speed`) replaces Homey's definition and loses its Flow cards (#55). Check homey-lib `assets/capability/capabilities/` first
 - **English only** — single locale (`en`), no other locale files
-- **Support matrix** — `docs/support-matrix.md` says what Tasmota offers, what Homey can show and what the app supports. Update it in the same PR when support changes
+- **Support matrix**: `docs/support-matrix.md` says what Tasmota offers, what Homey can show and what the app supports. Update it in the same PR when support changes
 - **Reference** — [Homey App SDK docs](https://apps.developer.homey.app/), [SDK v3 type definitions](https://apps-sdk-v3.developer.homey.app/)
 
 ## Architecture
