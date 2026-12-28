@@ -133,6 +133,36 @@ homey api devices get-device --id <id> --jq '.capabilitiesObj.dim.value'
 
 Use `--jq` to filter: the unfiltered device list is long enough to be cut off. Every CLI call checks your account with Athom's cloud before it talks to the Homey on your network, and the cloud rate-limits the account ("Too many requests", which also stops `homey app run` for 15 minutes or more). Don't poll with the CLI every few seconds: check at the moments that matter, or watch the web app. Pairing still needs the web app. `homey api devices delete-device --id <id>` deletes a test device; check the name first with `get-device --id <id> --jq .name`.
 
+### Local mode for the CLI
+
+`homey api` can talk to the Homey on your network directly, without Athom's cloud and its rate limit. Create an API key in the Homey web app (Settings → API Keys), save it in a file outside the repo with `chmod 600`, and never print it:
+
+```sh
+h() { homey api "$@" --token "$(cat ~/.homey-local-token)" --address http://<HOMEY_IP>:4859; }
+h devices get-devices --json > devs.json   # pipe large output to a file
+h apps restart-app --id com.tasmota
+```
+
+`homey app run` and `homey app install` still go through your Athom login.
+
+### Testing Flow cards without the web app
+
+The app's own Flow cards appear on each device as `homey:device:<deviceId>:<cardId>` (`h flow get-flow-card-triggers --json`). Through the Web API, put that full ID in the path URL-encoded, after the device's URI:
+
+```sh
+T="$(cat ~/.homey-local-token)"; A=http://<HOMEY_IP>:4859/api/manager/flow
+U="homey%3Adevice%3A${DEVICE}"
+curl -H "Authorization: Bearer $T" "$A/flowcardtrigger/$U/$U%3Asensor_reading_changed/autocomplete?name=reading&query="
+curl -X POST -H "Authorization: Bearer $T" -H 'Content-Type: application/json' \
+  -d '{"args":{"reading":{"id":"measure_temperature"},"value":50}}' "$A/flowcardcondition/$U/$U%3Asensor_reading_above/run"
+```
+
+To check a trigger end to end, create a temporary Flow whose action posts a timeline notification (`h flow create-flow --body @flow.json`, with the trigger and action given by full card ID and no `uri`), make the reading change, count the notifications, then delete the Flow (`DELETE $A/flow/<id>`) and the notifications.
+
+To make a reading change, publish a SENSOR message to the simulated device's topic with a short Node script that reads `MQTT_URL` from `.env` (as the simulator does) without printing it. The simulator publishes its own telemetry every interval, so expect it to set the value back.
+
+**zsh:** write `${DEVICE}` before a colon. zsh reads `$DEVICE:s…` as a history modifier and silently changes the ID.
+
 ### 5. Clean up
 
 1. Delete every test device you paired (right-click tile → Delete).
@@ -152,7 +182,7 @@ Put the old-vs-new results table in the PR description (see #61 for an example).
 
 Claude can run the whole process: the CLI runs, the simulator, and the Homey web app through browser automation in a browser already signed in to the Homey account. It loads `.env` without printing it. Things that help:
 
-- The pairing list is in an iframe (`/pair/`) whose device tiles aren't in the accessibility tree. Select devices through the frame's DOM (`[data-template-device-input]`, name in `[data-template-device-name]`), after clicking "Deselect all".
+- The pairing list is in an iframe (`/pair/`) whose device tiles aren't in the accessibility tree. Select devices through the frame's DOM (`[data-template-device-input]`, name in `[data-template-device-name]`), after clicking "Deselect all". Press Continue inside the frame too (find the button by its text): a click by position misses once the window has been resized. Open the Add menu by its role (button "Add..."), not by position.
 - "Delete" is on the tile's right-click menu, not in device settings. Check that the confirmation text names the intended device before confirming.
 - A device's detail panel opens from a click on the tile's icon area, not its name text.
 - For Flow cards, **take a screenshot** of the card list. The accessibility tree and page text miss some cards (those with a hint icon, for example), so a text-only check can report cards as missing.
