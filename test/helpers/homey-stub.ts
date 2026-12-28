@@ -10,6 +10,8 @@
  * - setCapabilityValue() rejects for a capability the device doesn't have
  *   ("Invalid Capability", the error behind #55).
  * - setSettings() from code does not call onSettings().
+ * - getCapabilityOptions() throws for a capability with no options set, as Homey's does
+ *   (seen on a real Homey right after addCapability(), #122).
  * - Capability listeners only run for changes made by the user (see
  *   TestDevice.setFromUser in the harness), not for setCapabilityValue().
  */
@@ -183,8 +185,9 @@ class Device extends SimpleClass {
 
   capabilitiesOptions: Record<string, Record<string, unknown>> = {};
 
+  /** Throws for a capability with no options set, such as one just added, as Homey does */
   getCapabilityOptions(cap: string): Record<string, unknown> {
-    if (!this.capabilities.includes(cap)) throw new Error(`Invalid Capability: ${cap}`);
+    if (!this.capabilities.includes(cap) || !this.capabilitiesOptions[cap]) throw new Error(`Invalid Capability: ${cap}`);
     return { ...this.capabilitiesOptions[cap] };
   }
 

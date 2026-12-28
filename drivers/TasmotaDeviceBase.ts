@@ -304,8 +304,12 @@ export default class TasmotaDeviceBase extends Homey.Device {
   /** The title set on a sub-capability, if any */
   private capabilityTitle(cap: string): string | undefined {
     if (!cap.includes('.')) return undefined;
-    const { title } = this.getCapabilityOptions(cap) as { title?: { en?: string } | string };
-    return typeof title === 'string' ? title : title?.en;
+    try {
+      const { title } = this.getCapabilityOptions(cap) as { title?: { en?: string } | string };
+      return typeof title === 'string' ? title : title?.en;
+    } catch {
+      return undefined; // Homey throws for a capability with no options set yet
+    }
   }
 
   /** Override in subclass to handle other MQTT messages */
