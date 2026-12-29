@@ -92,7 +92,7 @@ export default class TasmotaSwitchDevice extends TasmotaDeviceBase {
   }
 
   protected override onOnline(): void {
-    if (this.multiChannel) this.sendCommand('SetOption129', '');
+    if (this.multiChannel) this.sendQuery('SetOption129');
   }
 
   /** Send SetOption129, and say so in the Timeline: the app is changing a setting on the user's device */

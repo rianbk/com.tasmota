@@ -21,6 +21,9 @@ function coveredByGlobal(base: string): boolean {
 
 type MessageHandler = (topic: string, payload: string) => void;
 
+/** Identical state queries within this window go out once (#140) */
+export const QUERY_WINDOW_MS = 1000;
+
 export default class TasmotaMqttApp extends Homey.App {
   mqttClient!: MqttClient;
   discoveryManager!: DiscoveryManager;
@@ -183,6 +186,25 @@ export default class TasmotaMqttApp extends Homey.App {
    * without the last level. Several devices can share one (multi-relay).
    */
   private messageHandlers = new Map<string, Set<MessageHandler>>();
+
+  /** When each state query (topic and payload) last went out (#140) */
+  private lastQueries = new Map<string, number>();
+
+  /**
+   * Publish a state query, unless the same one went out in the last `QUERY_WINDOW_MS`. Every Homey
+   * device of a Tasmota device (each relay, a light, its inputs) asks on start and when it comes
+   * online, and they share one topic and see every reply, so one query is enough (#140).
+   * Home Assistant debounces its polls the same way (hatasmota/mqtt.py). Returns whether it went out.
+   */
+  publishQuery(topic: string, payload: string): boolean {
+    const key = `${topic}\n${payload}`;
+    const now = Date.now();
+    const last = this.lastQueries.get(key);
+    if (last !== undefined && now - last < QUERY_WINDOW_MS) return false;
+    this.lastQueries.set(key, now);
+    this.mqttClient.publish(topic, payload);
+    return true;
+  }
 
   registerMessageHandler(baseTopics: string[], handler: MessageHandler): void {
     for (const base of new Set(baseTopics)) {

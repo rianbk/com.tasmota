@@ -98,7 +98,7 @@ Energy readings come from the `ENERGY` object in `tele/<topic>/SENSOR` (`xdrv_03
 |---|---|---|---|---|
 | Native discovery (`SetOption19 0`, Tasmota 9.1+) | pairing list | **Yes** | Yes, Tasmota 9.2+ | Tasmota 8.5.1 discovery pairs everything as a switch. |
 | Home Assistant discovery (`SetOption19 1`) | | **Not planned** | Not this integration | Removed from current Tasmota. |
-| LWT online and offline | device available or unavailable | **Yes** | Yes | Also unavailable while the broker is down (#95). |
+| LWT online and offline | device available or unavailable | **Yes** | Yes | Also unavailable while the broker is down (#95). On coming online the app asks once per Tasmota device for `STATE` and `STATUS 10`, so readings, switch inputs and shutter positions show at once (#138, #140). |
 | Custom FullTopic and prefixes, including `/` | | **Yes** | Partly: `%id%` and a missing `%prefix%` give wrong topics | #91, #99 |
 | `SetOption4 1` (replies on `stat/<topic>/<COMMAND>` instead of `RESULT`) | | **No** | Ignored | The app reads `RESULT` and `STATE`, so with this set it misses command replies until the next telemetry. Not tested. |
 | MQTT over TLS | | **Yes** | Its MQTT integration | |

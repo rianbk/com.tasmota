@@ -171,9 +171,20 @@ export default class TasmotaDeviceBase extends Homey.Device {
     this.log(`CMD: ${topic} = ${payload}`);
   }
 
-  /** Request current device state */
+  /** Send a query that only reads state: once for all Homey devices of a Tasmota device (#140) */
+  protected sendQuery(command: string, payload = ''): void {
+    const topic = buildTopic(this.topicParts, PREFIX_CMND, command);
+    if ((this.homey.app as TasmotaMqttApp).publishQuery(topic, payload)) this.log(`QUERY: ${topic} = ${payload}`);
+  }
+
+  /**
+   * Request current device state: `STATE` for power, lights, fans and Wi-Fi, and `STATUS 10` for
+   * what STATE leaves out (sensor readings, switch input states, shutter positions), which would
+   * otherwise wait for the next telemetry (#138)
+   */
   protected requestState(): void {
-    this.sendCommand('STATE', '');
+    this.sendQuery('STATE');
+    this.sendQuery('STATUS', '10');
   }
 
   /** Handle an incoming MQTT message routed to this device */
@@ -192,7 +203,7 @@ export default class TasmotaDeviceBase extends Homey.Device {
       } else if (lwtPayload === (settings.onln as string).toLowerCase()) {
         this.setAvailable().catch(this.error);
         this.requestState();
-        this.sendCommand('PowerOnState', '');
+        this.sendQuery('PowerOnState');
         this.onOnline();
       }
       return;
@@ -219,6 +230,20 @@ export default class TasmotaDeviceBase extends Homey.Device {
         }
         this.log(`State update: ${suffix}`);
         this.onTasmotaState(data);
+      } catch {
+        // Ignore invalid JSON
+      }
+      return;
+    }
+
+    // The reply to STATUS 10: SENSOR's content under StatusSNS (#138)
+    if (suffix === 'STATUS10') {
+      try {
+        const data = (JSON.parse(payload) as { StatusSNS?: unknown }).StatusSNS;
+        if (typeof data !== 'object' || data === null) return;
+        if (!this.getAvailable()) this.setAvailable().catch(this.error);
+        this.onSwitchStates(data as Record<string, unknown>);
+        this.onTasmotaSensor(data as Record<string, unknown>);
       } catch {
         // Ignore invalid JSON
       }
