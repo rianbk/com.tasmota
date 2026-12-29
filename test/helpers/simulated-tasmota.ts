@@ -82,6 +82,8 @@ export default class SimulatedTasmota {
   private readonly outputs: number;
   private power: boolean[];
   private fanSpeed = 0;
+  /** BatteryPercentage: 101 is not set (settings.ino), so STATE leaves it out */
+  private batteryPercent = 101;
   private dimmer = 100;
   private hsb: [number, number, number] = [0, 0, 100];
   private ct = CT_MIN;
@@ -272,6 +274,7 @@ export default class SimulatedTasmota {
       LoadAvg: 19,
       MqttCount: 1,
     };
+    if (this.batteryPercent !== 101) state.BatteryPercentage = this.batteryPercent;
     for (let i = 1; i <= this.outputs; i++) {
       if (this.lightDevice && i >= this.lightDevice) {
         Object.assign(state, this.lightState(true));
@@ -341,6 +344,12 @@ export default class SimulatedTasmota {
         if (/^(1|on)$/i.test(arg)) this.energyPerChannel = true;
         else if (/^(0|off)$/i.test(arg)) this.energyPerChannel = false;
         return [this.result({ SetOption129: this.onOff(this.energyPerChannel) })];
+      case 'batterypercentage': {
+        // UpdateBatteryPercent (support_command.ino): above 101 means 100, 101 unsets it
+        const n = Number(arg);
+        if (arg !== '' && Number.isInteger(n) && n >= 0) this.batteryPercent = Math.min(n > 101 ? 100 : n, 101);
+        return [this.result({ BatteryPercentage: this.batteryPercent })];
+      }
       case 'poweronstate':
         if (/^[0-5]$/.test(arg)) this.powerOnState = Number(arg);
         return [this.result({ PowerOnState: this.powerOnState })];

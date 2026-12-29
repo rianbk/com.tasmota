@@ -152,6 +152,16 @@ class Device extends SimpleClass {
     return this.capabilities.includes(cap);
   }
 
+  private energy: Record<string, unknown> | null = null;
+
+  getEnergy(): Record<string, unknown> | null {
+    return this.energy;
+  }
+
+  async setEnergy(energy: Record<string, unknown>): Promise<void> {
+    this.energy = energy;
+  }
+
   async addCapability(cap: string): Promise<void> {
     if (!this.capabilities.includes(cap)) {
       this.capabilities.push(cap);

@@ -29,7 +29,7 @@ Buttons and switch inputs can run Flows. In Tasmota, turn on `SetOption73 1` for
 
 A switch input with a door contact, motion sensor or similar wired to it can also be its own device, so it can go in its own zone and works like any other contact or motion sensor in Homey. With `SetOption114 1`, add it as a **Tasmota Input** device. It's offered when its `SwitchMode` reports its state as it changes: 1 or 2 (follow), 9 or 10 (follow, with hold), 13 or 14 (PIR: Tasmota only reports motion, so it turns off after a second) and 15 or 16. The device's **Shows as** setting picks contact sensor, motion sensor or generic sensor, guessed at first from the input's `SwitchText` name, such as "Door".
 
-Battery sensors that use Tasmota's DeepSleep (Tasmota 13 or later) stay available while they sleep, showing the readings from their last wake-up. You can add them while they're asleep.
+Battery sensors that use Tasmota's DeepSleep (Tasmota 13 or later) stay available while they sleep, showing the readings from their last wake-up. You can add them while they're asleep. A battery device shows its battery level once Tasmota knows it: set it with the `BatteryPercentage` command (for example from a rule), since Tasmota doesn't measure it itself.
 
 The [support matrix](docs/support-matrix.md) lists what Tasmota offers, what Homey can show and what this app supports, including what isn't supported yet.
 

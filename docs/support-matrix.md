@@ -26,7 +26,7 @@ Tasmota describes each device in its discovery message (`tasmota/discovery/<MAC>
 | Relay or shutter device with a sensor (Sonoff TH, THR320D, a 4CH with a DS18B20) | readings on the relay or shutter device | **Yes** | Yes | Readings go on the shutter, or relay 1, so they appear once (#115). |
 | TuyaMCU devices (`ty` 1) | | **Partial** | Yes, reads `ty` for dimmers | They pair by their relays and lights like any other device. The app doesn't read the `ty` flag. Not tested on real TuyaMCU dimmers. |
 | Deep-sleep devices (`dslp`, Tasmota 13+) | | **Yes** | Yes, always available | A deep-sleep device publishes `Offline` on its LWT before every sleep. The app keeps it available with its last readings, and pairing lists it while it sleeps (#123). It stays available even if it never wakes again. |
-| Battery level (`bat`) | `measure_battery` | **No** | Yes, from `STATE` | Discovery says the device runs on a battery. Once its level is set, Tasmota reports it as `BatteryPercentage` in `tele/STATE` (`support_tasmota.ino`, #141). |
+| Battery level (`bat`) | `measure_battery` | **Yes** | Yes, from `STATE` | On the device that shows the readings when discovery says it runs on a battery, with its battery named "Other" for Homey (#141). Tasmota reports the level as `BatteryPercentage` in `STATE` only once it's set with the `BatteryPercentage` command (`support_tasmota.ino`); until then it's empty. |
 | Zigbee bridge (Zigbee2Tasmota) | | **Not planned** | No | Homey Pro has Zigbee built in. |
 | RF bridge (Sonoff RF Bridge), IR send and receive | | **Not planned** | No | Not in discovery, and every remote is different. Could be revisited if people ask. |
 | Thermostat driver, ESP32 camera, Berry scripts | | **Not planned** | ESP32 camera only | |

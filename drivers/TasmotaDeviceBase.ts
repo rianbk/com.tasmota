@@ -93,6 +93,23 @@ export default class TasmotaDeviceBase extends Homey.Device {
     }
   }
 
+  /**
+   * Show the battery level of a battery device (`bat` 1) on the device that shows its readings
+   * (#141). Homey wants battery devices to name their batteries; Tasmota doesn't say which, and
+   * the drivers also pair mains devices, so the device sets it, not the driver. Nothing is removed.
+   */
+  private async addBattery(config: TasmotaDiscoveryPayload): Promise<void> {
+    const output = config.readingsOutput();
+    const driver = this.driver as unknown as TasmotaDriverBase;
+    if (!config.battery || !output || !driver.outputsOf(this.getSettings()).includes(output)) return;
+    if (!this.hasCapability('measure_battery')) {
+      this.log('Device runs on a battery, adding its level');
+      await this.addCapability('measure_battery');
+    }
+    const energy = this.getEnergy() ?? {};
+    if (!Array.isArray(energy.batteries)) await this.setEnergy({ ...energy, batteries: ['OTHER'] });
+  }
+
   /** Which sensor shows each plain reading capability (#122), as stored at pairing or discovery */
   private readingOwners(): ReadingOwners {
     return (this.getStoreValue(READING_OWNERS) as ReadingOwners | null) ?? {};
@@ -107,6 +124,7 @@ export default class TasmotaDeviceBase extends Homey.Device {
     await this.onDiscovery(config);
     this.checkType(config);
     await this.addMissingReadings();
+    await this.addBattery(config);
     const changes = config.changedSettings(this.getSettings());
     if (Object.keys(changes).length === 0) return;
 
@@ -296,6 +314,10 @@ export default class TasmotaDeviceBase extends Homey.Device {
         this.setCapabilityValueIfChanged('measure_wifi_percent', wifi['RSSI']);
       }
     }
+
+    // Battery level, in STATE once set; 101 means not set (support_tasmota.ino, #141)
+    const battery = data['BatteryPercentage'];
+    if (typeof battery === 'number' && battery >= 0 && battery <= 100) this.setCapabilityValueIfChanged('measure_battery', battery);
 
     if (typeof data['PowerOnState'] === 'number') {
       const val = String(data['PowerOnState']);

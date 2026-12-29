@@ -8,6 +8,7 @@ import { createTestHomey } from './helpers/homey.js';
 import { loadFixture, message } from './helpers/fixtures.js';
 import TasmotaSensorDriver from '../drivers/tasmota_sensor/driver.js';
 import TasmotaSensorDevice from '../drivers/tasmota_sensor/device.js';
+import SimulatedTasmota from './helpers/simulated-tasmota.js';
 
 const settle = () => new Promise((r) => {
   setImmediate(r);
@@ -96,5 +97,48 @@ describe('a deep-sleep sensor (#123)', () => {
     t.receive(message(bme, '/LWT').topic, 'Offline');
     await settle();
     expect(device.getAvailable()).toBe(false);
+  });
+});
+
+describe('battery level (#141)', () => {
+  const stateTopic = lwt.replace(/LWT$/, 'STATE');
+  type Energy = { getEnergy(): { batteries?: string[] } | null };
+
+  it('a battery device gets measure_battery and names its battery for Homey', async () => {
+    const { device } = await paired();
+    expect(device.hasCapability('measure_battery')).toBe(true);
+    expect((device as never as Energy).getEnergy()?.batteries).toEqual(['OTHER']);
+  });
+
+  it('shows BatteryPercentage from STATE once the device has it', async () => {
+    const { t, device } = await paired();
+    const sim = new SimulatedTasmota(fixture);
+    t.receive(stateTopic, JSON.stringify(sim.state()));
+    expect(device.getCapabilityValue('measure_battery')).toBe(null); // not set: Tasmota leaves it out
+    const [reply] = sim.command('BatteryPercentage', '87');
+    t.receive(reply.topic, reply.payload); // the command's RESULT
+    expect(device.getCapabilityValue('measure_battery')).toBe(87);
+    sim.command('BatteryPercentage', '64');
+    t.receive(stateTopic, JSON.stringify(sim.state()));
+    expect(device.getCapabilityValue('measure_battery')).toBe(64);
+  });
+
+  it('ignores 101, which means not set', async () => {
+    const { t, device } = await paired();
+    t.receive(stateTopic, JSON.stringify({ BatteryPercentage: 50 }));
+    t.receive(stateTopic, JSON.stringify({ BatteryPercentage: 101 }));
+    expect(device.getCapabilityValue('measure_battery')).toBe(50);
+  });
+
+  it('a mains device gets neither', async () => {
+    const bme = loadFixture('16.1.0', 'sensor-bme280');
+    const t = await createTestHomey();
+    t.receiveFixture(bme);
+    const driver = await t.driver(TasmotaSensorDriver);
+    const [candidate] = await driver.onPairListDevices();
+    const device = await t.addDevice(driver, TasmotaSensorDevice as never, candidate);
+    await settle();
+    expect(device.hasCapability('measure_battery')).toBe(false);
+    expect((device as never as Energy).getEnergy()).toBe(null);
   });
 });

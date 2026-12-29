@@ -244,6 +244,14 @@ export class TasmotaDiscoveryPayload {
   }
 
   /**
+   * Whether the device runs on a battery (`bat`, Tasmota 13+). Its level is in STATE as
+   * `BatteryPercentage` once set with the `BatteryPercentage` command (#141).
+   */
+  get battery(): boolean {
+    return this.raw.bat === 1;
+  }
+
+  /**
    * Buttons that report presses instead of switching a relay (SetOption73, #124): numbers from 1.
    * Tasmota lists a button in `btn` only when it's in use and SetOption73 is on.
    */
