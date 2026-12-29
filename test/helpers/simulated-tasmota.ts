@@ -11,6 +11,7 @@
  *   (MqttPublishPowerState, xdrv_02_9_mqtt.ino).
  * - Light state: POWER, Dimmer, Color, HSBColor, White, CT, Channel; STATE adds Scheme,
  *   Fade, Speed, LedTable (ResponseLightState, xdrv_04_light.ino). Dimmer +/- steps 10.
+ *   On and off are reported with the device's state texts (`state` in discovery), as GetStateText does.
  * - iFan: STATE reports POWER1 and FanSpeed only; FanSpeed +/- wraps 0-3 (xdrv_22_sonoff_ifan.ino).
  * - Shutter: {"Shutter1":{"Position","Direction","Target","Tilt"}} (xdrv_27_shutter.ino).
  * - State command: reply on stat/<t>/RESULT (CmndState, support_command.ino).
@@ -67,7 +68,6 @@ function versionAtLeast(version: string, min: number[]): boolean {
   return true;
 }
 
-const onOff = (on: boolean) => (on ? 'ON' : 'OFF');
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const hex = (n: number) => Math.round(n).toString(16).toUpperCase().padStart(2, '0');
 
@@ -250,6 +250,15 @@ export default class SimulatedTasmota {
     return { ...this.sensors, sn };
   }
 
+  /**
+   * On or off as Tasmota reports it: StateText2 or StateText1 (GetStateText, support_tasmota.ino),
+   * for POWER, Fade, LedTable and SetOption replies. Commands still take ON and OFF (kOptions).
+   */
+  private onOff(on: boolean): string {
+    const texts = (this.config.state as string[] | undefined) ?? [];
+    return on ? texts[1] ?? 'ON' : texts[0] ?? 'OFF';
+  }
+
   /** STATE payload (MqttShowState): power, fan or light state, Wi-Fi */
   state(): Json {
     const uptime = Math.floor((Date.now() - this.startedAt) / 1000);
@@ -268,7 +277,7 @@ export default class SimulatedTasmota {
         Object.assign(state, this.lightState(true));
         break;
       }
-      state[this.powerKey(i)] = onOff(this.power[i - 1]);
+      state[this.powerKey(i)] = this.onOff(this.power[i - 1]);
       if (this.isIfan) {
         state.FanSpeed = this.fanSpeed;
         break;
@@ -282,7 +291,7 @@ export default class SimulatedTasmota {
 
   private lightState(telemetry: boolean): Json {
     const st = this.lightSubtype;
-    const light: Json = { [this.powerKey(this.lightDevice)]: onOff(this.power[this.lightDevice - 1]), Dimmer: this.dimmer };
+    const light: Json = { [this.powerKey(this.lightDevice)]: this.onOff(this.power[this.lightDevice - 1]), Dimmer: this.dimmer };
     if (st > LIGHT_SUBTYPE.SINGLE) {
       const channels = this.channels();
       light.Color = channels.map((c) => hex(c * 2.55)).join('');
@@ -293,7 +302,7 @@ export default class SimulatedTasmota {
     }
     if (telemetry) {
       if (st >= LIGHT_SUBTYPE.RGB) light.Scheme = 0;
-      Object.assign(light, { Fade: onOff(this.fade), Speed: this.speed, LedTable: 'ON' });
+      Object.assign(light, { Fade: this.onOff(this.fade), Speed: this.speed, LedTable: this.onOff(true) });
     }
     return light;
   }
@@ -331,7 +340,7 @@ export default class SimulatedTasmota {
       case 'setoption129':
         if (/^(1|on)$/i.test(arg)) this.energyPerChannel = true;
         else if (/^(0|off)$/i.test(arg)) this.energyPerChannel = false;
-        return [this.result({ SetOption129: onOff(this.energyPerChannel) })];
+        return [this.result({ SetOption129: this.onOff(this.energyPerChannel) })];
       case 'poweronstate':
         if (/^[0-5]$/.test(arg)) this.powerOnState = Number(arg);
         return [this.result({ PowerOnState: this.powerOnState })];
@@ -358,7 +367,7 @@ export default class SimulatedTasmota {
       case 'fade':
         if (!this.lightDevice) return [];
         if (/^(0|1|on|off)$/i.test(arg)) this.fade = /^(1|on)$/i.test(arg);
-        return [this.result({ Fade: onOff(this.fade) })];
+        return [this.result({ Fade: this.onOff(this.fade) })];
       case 'speed':
         if (!this.lightDevice) return [];
         if (/^\d+$/.test(arg)) this.speed = clamp(Number(arg), 1, 40);
@@ -624,8 +633,8 @@ export default class SimulatedTasmota {
   private publishPower(index: number): SimMessage[] {
     const key = this.powerKey(index);
     return [
-      this.result({ [key]: onOff(this.power[index - 1]) }),
-      { topic: this.topicFor('stat', key), payload: onOff(this.power[index - 1]) },
+      this.result({ [key]: this.onOff(this.power[index - 1]) }),
+      { topic: this.topicFor('stat', key), payload: this.onOff(this.power[index - 1]) },
     ];
   }
 

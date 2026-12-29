@@ -248,6 +248,18 @@ export default class TasmotaDeviceBase extends Homey.Device {
     }
   }
 
+  /**
+   * Whether an on/off value Tasmota reported (`POWER`, `Fade`, a `SetOption` reply) means on:
+   * Tasmota reports them with the device's state texts, `StateText2` for on and `StateText1` for
+   * off (GetStateText), which a user can change (#137). Undefined for anything else.
+   */
+  protected isOnText(value: unknown): boolean | undefined {
+    const [off, on] = this.inputConfig()?.stateTexts ?? ['OFF', 'ON'];
+    if (value === on) return true;
+    if (value === off) return false;
+    return undefined;
+  }
+
   /** Override in subclass to handle STATE/RESULT data */
   protected onTasmotaState(data: Record<string, unknown>): void {
     const wifi = data['Wifi'] as Record<string, unknown> | undefined;
@@ -302,7 +314,7 @@ export default class TasmotaDeviceBase extends Homey.Device {
    * The device's sensor readings for the reading Flow cards (#122): "Temperature", or with
    * several sensors "Temperature (BME280)" and "Temperature (SHT3X)".
    */
-  /** The discovery config, for its buttons and switch inputs (#124) */
+  /** The discovery config, for its buttons and switch inputs (#124) and state texts (#137) */
   private inputConfig(): TasmotaDiscoveryPayload | undefined {
     return (this.homey.app as TasmotaMqttApp).discoveryManager.getDevice(this.getSetting('mac') as string)?.config;
   }

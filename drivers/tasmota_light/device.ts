@@ -132,9 +132,8 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
     const power = index
       ? data[`POWER${index}`] as string | undefined ?? (index === 1 ? data['POWER'] as string | undefined : undefined)
       : data['POWER1'] as string | undefined ?? data['POWER'] as string | undefined;
-    if (power != null) {
-      this.setCapabilityValueIfChanged('onoff', power === 'ON');
-    }
+    const on = this.isOnText(power);
+    if (on !== undefined) this.setCapabilityValueIfChanged('onoff', on);
 
     // Dimmer
     const dimmer = data['Dimmer'] as number | undefined;
@@ -178,10 +177,8 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
     }
 
     const settingsUpdate: Record<string, unknown> = {};
-    if (typeof data['Fade'] === 'string') {
-      const fade = data['Fade'] === 'ON';
-      if (settings.fade !== fade) settingsUpdate.fade = fade;
-    }
+    const fade = this.isOnText(data['Fade']);
+    if (fade !== undefined && settings.fade !== fade) settingsUpdate.fade = fade;
     if (typeof data['Speed'] === 'number') {
       if (settings.speed !== data['Speed']) settingsUpdate.speed = data['Speed'];
     }

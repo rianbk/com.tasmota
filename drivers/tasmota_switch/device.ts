@@ -177,14 +177,13 @@ export default class TasmotaSwitchDevice extends TasmotaDeviceBase {
     // Power state — check indexed key first, then unindexed for single-relay devices
     const power = data[`POWER${this.relayIndex}`] as string | undefined
       ?? (this.relayIndex === 1 ? data['POWER'] as string | undefined : undefined);
-    if (power != null) {
-      this.setCapabilityValueIfChanged('onoff', power === 'ON');
-    }
+    const on = this.isOnText(power);
+    if (on !== undefined) this.setCapabilityValueIfChanged('onoff', on);
 
     // Reply to SetOption129 (a query on coming online, or a change)
-    const perChannel = data['SetOption129'];
-    if (perChannel === 'ON') this.setEnergyChoice('on');
-    else if (perChannel === 'OFF' && this.energyChoice() === 'on') this.setEnergyChoice('off');
+    const perChannel = this.isOnText(data['SetOption129']);
+    if (perChannel === true) this.setEnergyChoice('on');
+    else if (perChannel === false && this.energyChoice() === 'on') this.setEnergyChoice('off');
   }
 
   protected override onTasmotaSensor(data: Record<string, unknown>): void {
