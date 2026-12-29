@@ -1372,6 +1372,24 @@ exports[`Tasmota 9.1.0 thr320d-shutter > pairing and commands 1`] = `
 
 exports[`Tasmota 9.1.0 wall-inputs > pairing and commands 1`] = `
 {
+  "input": [
+    {
+      "capabilities": [
+        "alarm_contact",
+      ],
+      "commands": [],
+      "errors": [],
+      "id": "DC4F22A1B2D4_switch1",
+      "name": "Hall Door",
+      "settings": {
+        "input_index": "1",
+        "input_type": "contact",
+      },
+      "valuesAfterSensors": {
+        "alarm_contact": false,
+      },
+    },
+  ],
   "switch": [
     {
       "capabilities": [
@@ -2104,6 +2122,24 @@ exports[`Tasmota 16.1.0 thr320d-shutter > pairing and commands 1`] = `
 
 exports[`Tasmota 16.1.0 wall-inputs > pairing and commands 1`] = `
 {
+  "input": [
+    {
+      "capabilities": [
+        "alarm_contact",
+      ],
+      "commands": [],
+      "errors": [],
+      "id": "DC4F22A1B2D4_switch1",
+      "name": "Hall Door",
+      "settings": {
+        "input_index": "1",
+        "input_type": "contact",
+      },
+      "valuesAfterSensors": {
+        "alarm_contact": false,
+      },
+    },
+  ],
   "switch": [
     {
       "capabilities": [

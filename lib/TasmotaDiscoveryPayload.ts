@@ -148,6 +148,38 @@ export function switchActions(mode: number): SwitchAction[] {
   }
 }
 
+/**
+ * SwitchModes whose input has a state worth showing as a sensor device (#130): the FOLLOW modes
+ * (1, 2, 9, 10) report ON and OFF as they change, PUSH_IGNORE (15, 16) reports its state in SENSOR
+ * at once, and PUSHON (13, 14) reports ON for a PIR. Home Assistant also shows the pushbutton modes
+ * 3 to 6, but those report only TOGGLE or HOLD, so their state would wait for the TelePeriod.
+ */
+export const SENSOR_SWITCH_MODES: readonly number[] = [1, 2, 9, 10, 13, 14, 15, 16];
+
+/** PUSHON (13, 14): Tasmota reports only ON, so the sensor turns off by itself, as in Home Assistant */
+export const PIR_SWITCH_MODES: readonly number[] = [13, 14];
+
+/** How a switch input device shows its state (#130) */
+export type InputType = 'contact' | 'motion' | 'generic';
+
+export const INPUT_CAPABILITIES: Record<InputType, string> = {
+  contact: 'alarm_contact',
+  motion: 'alarm_motion',
+  generic: 'alarm_generic',
+};
+
+/** A first guess at what a switch input is, from its SwitchMode and SwitchText name (#130) */
+export function guessInputType(name: string, mode: number): InputType {
+  if (PIR_SWITCH_MODES.includes(mode) || /motion|pir|presence|occupancy|movement/i.test(name)) return 'motion';
+  if (/door|window|contact|reed|gate|garage|mailbox|letterbox/i.test(name)) return 'contact';
+  return 'generic';
+}
+
+/** A switch input's name for people: its SwitchText, or "Switch 1" for Tasmota's default */
+export function switchLabel({ index, name }: SwitchInput): string {
+  return name === `Switch${index}` ? `Switch ${index}` : name;
+}
+
 export interface SensorsPayload {
   sn: Record<string, unknown>;
   ver: number;

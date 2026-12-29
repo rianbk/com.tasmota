@@ -14,6 +14,7 @@ Control your Tasmota-flashed devices directly from Homey using MQTT. Devices are
 | **Switch/Relay** | socket | on/off; power, energy, voltage and current on devices with an energy monitor (per relay on multi-channel meters such as the Shelly 2.5); sensor readings on relay 1 when the device also has a sensor |
 | **Sensor** | sensor | temperature, humidity, pressure, light level, CO2, particulates (PM1, PM2.5, PM10), UV index, distance |
 | **Shutter/Blind** | blinds | position, direction, tilt; sensor readings when the device also has a sensor |
+| **Input** | sensor | a door contact, motion sensor or other switch input as its own device: contact, motion or generic alarm |
 | **Fan** (iFan) | fan | fan on/off (on resumes the last speed), fan speed (Homey slider and Flow cards, plus a "Set fan speed to off/low/medium/high" action). The iFan's light pairs separately as a Light device. |
 
 Multi-relay devices (e.g., Sonoff Dual, 4CH) automatically create separate Homey devices per channel. A device with relays and a sensor (e.g. Sonoff THR320D, Sonoff TH, a 4CH with a DS18B20) shows the sensor's readings on one of them: the shutter if it has one, otherwise relay 1. Devices added with an earlier version pick the readings up automatically. The ESP32's own chip temperature (`SetOption146`) isn't shown as a reading. With `SetOption30 1` (relays shown as lights), each relay pairs as its own on/off light. On a device with relays and a dimmable light, the light pairs as its own Light device on its own output.
@@ -25,6 +26,8 @@ Buttons and switch inputs can run Flows. In Tasmota, turn on `SetOption73 1` for
 - **A button was pressed**: pressed once, twice, three, four or five times, or held.
 - **A switch input changed**: turned on or off, pressed, held or flipped, depending on the input's `SwitchMode`. Inputs show under their `SwitchText` name.
 - **A switch input is on**.
+
+A switch input with a door contact, motion sensor or similar wired to it can also be its own device, so it can go in its own zone and works like any other contact or motion sensor in Homey. With `SetOption114 1`, add it as a **Tasmota Input** device. It's offered when its `SwitchMode` reports its state as it changes: 1 or 2 (follow), 9 or 10 (follow, with hold), 13 or 14 (PIR: Tasmota only reports motion, so it turns off after a second) and 15 or 16. The device's **Shows as** setting picks contact sensor, motion sensor or generic sensor, guessed at first from the input's `SwitchText` name, such as "Door".
 
 Battery sensors that use Tasmota's DeepSleep (Tasmota 13 or later) stay available while they sleep, showing the readings from their last wake-up. You can add them while they're asleep.
 
@@ -89,6 +92,10 @@ While the warning shows, the device isn't offered again under another device typ
 ### A sensor reading stopped updating after I removed a sensor
 
 On a device with several sensors of the same kind (two DS18B20s, for example), the usual reading (Temperature) stays with the sensor it showed when the device was added, so a sensor that fails to start once doesn't move readings around. If you remove that sensor for good, the usual reading stops updating: delete the device in Homey and add it again, and the reading moves to one of the remaining sensors.
+
+### My door shows open when it's closed
+
+Tasmota reports the switch input's state, and Homey shows "on" as open. To swap them, change the input's `SwitchMode` in Tasmota from 1 to 2 (or 2 to 1, 9 to 10, 13 to 14, 15 to 16), for example `SwitchMode1 2` for switch input 1. A Tasmota Input device is offered only for the modes listed above: the pushbutton and toggle modes report presses, not a state, so use them with the Flow cards instead.
 
 ### Energy on a device with two relays (Shelly 2.5 and similar)
 

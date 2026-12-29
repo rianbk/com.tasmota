@@ -25,6 +25,8 @@ import TasmotaFanDriver from '../drivers/tasmota_fan/driver.js';
 import TasmotaFanDevice from '../drivers/tasmota_fan/device.js';
 import TasmotaSensorDriver from '../drivers/tasmota_sensor/driver.js';
 import TasmotaSensorDevice from '../drivers/tasmota_sensor/device.js';
+import TasmotaInputDriver from '../drivers/tasmota_input/driver.js';
+import TasmotaInputDevice from '../drivers/tasmota_input/device.js';
 
 type Action = { label: string; run: (t: TestHomey, device: TasmotaDeviceBase) => Promise<void> };
 
@@ -85,11 +87,17 @@ const DRIVERS = [
     device: TasmotaSensorDevice,
     actions: () => [],
   },
+  {
+    id: 'input',
+    driver: TasmotaInputDriver,
+    device: TasmotaInputDevice,
+    actions: () => [],
+  },
 ] as const;
 
 /** Settings worth snapshotting: the ones that change behaviour, not discovery labels */
 function keySettings(settings: Record<string, unknown>) {
-  const keep = ['relay_index', 'sensor_keys', 'ct_min', 'ct_max'];
+  const keep = ['relay_index', 'sensor_keys', 'ct_min', 'ct_max', 'input_index', 'input_type'];
   return Object.fromEntries(Object.entries(settings).filter(([k]) => keep.includes(k)));
 }
 

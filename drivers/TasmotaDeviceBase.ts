@@ -243,7 +243,7 @@ export default class TasmotaDeviceBase extends Homey.Device {
 
   /** Set a capability value only if it has changed, to avoid unnecessary I/O */
   protected setCapabilityValueIfChanged(cap: string, value: unknown): void {
-    if (this.getCapabilityValue(cap) !== value) {
+    if (this.hasCapability(cap) && this.getCapabilityValue(cap) !== value) {
       this.setCapabilityValue(cap, value).catch(this.error);
     }
   }
@@ -315,9 +315,25 @@ export default class TasmotaDeviceBase extends Homey.Device {
   }
 
   private inputEvent(event: InputEvent): void {
-    if (event.action === 'on' || event.action === 'off') this.switchStates.set(event.input, event.action === 'on');
+    if (event.action === 'on' || event.action === 'off') {
+      this.switchStates.set(event.input, event.action === 'on');
+      this.onSwitchState(event.input, event.action === 'on', false);
+    }
     this.log(`Input ${event.input}: ${event.action}`);
-    (this.homey.app as TasmotaMqttApp).triggerInput(this, event);
+    if (this.runsInputCards()) (this.homey.app as TasmotaMqttApp).triggerInput(this, event);
+  }
+
+  /**
+   * A switch input's state, from its action or (`fromTelemetry`) its SENSOR telemetry: for a
+   * subclass that shows it (#130)
+   */
+  // eslint-disable-next-line class-methods-use-this, @typescript-eslint/no-unused-vars, no-empty-function
+  protected onSwitchState(_input: string, _on: boolean, _fromTelemetry: boolean): void {}
+
+  /** Whether this device runs the button and switch input Flow cards (#124) */
+  // eslint-disable-next-line class-methods-use-this
+  protected runsInputCards(): boolean {
+    return true;
   }
 
   /**
@@ -337,6 +353,7 @@ export default class TasmotaDeviceBase extends Homey.Device {
         this.inputEvent({ input, action: value === on ? 'on' : 'off' });
       } else {
         this.switchStates.set(input, value === on);
+        this.onSwitchState(input, value === on, true);
       }
     }
   }
