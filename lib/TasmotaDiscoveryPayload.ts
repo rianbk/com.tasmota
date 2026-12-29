@@ -436,6 +436,14 @@ export class TasmotaDiscoveryPayload {
     return this.relays.some((r) => r === RELAY_SHUTTER);
   }
 
+  /**
+   * How many shutters the device runs: each takes two relays (`ShutterRelay1 1`, `ShutterRelay2 3`),
+   * marked `rl` 3 (#135). Home Assistant counts them the same way (hatasmota/discovery.py).
+   */
+  get shutterCount(): number {
+    return Math.floor(this.relays.filter((r) => r === RELAY_SHUTTER).length / 2) || (this.hasShutter() ? 1 : 0);
+  }
+
   /** Whether this is a sensor-only device (no relays, no lights) */
   hasSensorOnly(): boolean {
     return this.relays.every((r) => r === RELAY_NONE) && this.lightSubtype === 0 && !this.isIfan;
@@ -558,11 +566,11 @@ export class TasmotaDiscoveryPayload {
     return ((this.raw.sho?.[index] ?? 0) & 1) === 1;
   }
 
-  /** Get capabilities list for a shutter device */
-  getShutterCapabilities(sensors?: SensorsPayload | null): string[] {
+  /** Capabilities for shutter `index` (from 0); the device's sensor readings go on shutter 1 (#115, #135) */
+  getShutterCapabilities(sensors?: SensorsPayload | null, index = 0): string[] {
     const caps = ['windowcoverings_set', 'windowcoverings_state'];
-    if (this.shutterTilt()) caps.push('windowcoverings_tilt_set');
-    caps.push(...TasmotaDiscoveryPayload.sensorReadingCapabilities(sensors));
+    if (this.shutterTilt(index)) caps.push('windowcoverings_tilt_set');
+    if (index === 0) caps.push(...TasmotaDiscoveryPayload.sensorReadingCapabilities(sensors));
     caps.push(...WIFI_CAPABILITIES);
     return caps;
   }

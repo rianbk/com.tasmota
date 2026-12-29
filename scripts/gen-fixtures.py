@@ -109,6 +109,13 @@ DEVICES = {
                             shutters=1, sn={'Time': '2026-12-22T08:00:00',
                                 'Shutter1': {'Position': 0, 'Direction': 0, 'Target': 0, 'Tilt': 0},
                                 'SI7021': {'Temperature': 20.6, 'Humidity': 55.4, 'DewPoint': 11.2}, 'TempUnit': 'C'}),
+    # Two shutters on a 4-channel relay (ShutterRelay1 1, ShutterRelay2 3, #135); shutter 2 has
+    # tilt set up (ShutterTiltConfig2 -90 90 ...), so `sht` differs per shutter
+    'dual-shutter': dict(md='Sonoff 4CH Pro', mac='DC4F22A1B2D5', fn=['Kitchen Blind', 'Kitchen Blind 2', 'Office Blind', 'Office Blind 2'],
+                         power=4, lt_st=0, ifan=False, shutters=2, sht=[[0, 0, 0], [-90, 90, 20]],
+                         sn={'Time': '2026-12-22T08:00:00',
+                             'Shutter1': {'Position': 20, 'Direction': 0, 'Target': 20, 'Tilt': 0},
+                             'Shutter2': {'Position': 70, 'Direction': 0, 'Target': 70, 'Tilt': 0}}),
 }
 
 VERSIONS = {
@@ -130,8 +137,8 @@ def relay_list(ver, d, n):
     if d['lt_st'] > 0:
         light_idx = d['power'] - 1 if linked else d['power'] - 2
     shutter = [0] * n
-    if d['shutters']:
-        shutter[0] = shutter[1] = 1  # ShutterRelay1 1
+    for i in range(2 * d['shutters']):
+        shutter[i] = 1  # ShutterRelay1 1, ShutterRelay2 3: two relays each
     for i in range(min(d['power'], n)):
         if shutter[i]:
             out[i] = 3
@@ -186,7 +193,7 @@ def config(ver, d):
         p['bat'] = d.get('bat', 0)
         p['dslp'] = d.get('dslp', 0)
         p['sho'] = [0] * d['shutters']
-        p['sht'] = [[0, 0, 0]] * d['shutters']
+        p['sht'] = d.get('sht', [[0, 0, 0]] * d['shutters'])
     p['ver'] = 1
     return topic, p
 

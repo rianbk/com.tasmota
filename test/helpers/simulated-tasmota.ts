@@ -13,7 +13,7 @@
  *   Fade, Speed, LedTable (ResponseLightState, xdrv_04_light.ino). Dimmer +/- steps 10.
  *   On and off are reported with the device's state texts (`state` in discovery), as GetStateText does.
  * - iFan: STATE reports POWER1 and FanSpeed only; FanSpeed +/- wraps 0-3 (xdrv_22_sonoff_ifan.ino).
- * - Shutter: {"Shutter1":{"Position","Direction","Target","Tilt"}} (xdrv_27_shutter.ino).
+ * - Shutter: {"Shutter<n>":{"Position","Direction","Target","Tilt"}} per shutter, commands indexed by shutter (xdrv_27_shutter.ino).
  * - State command: reply on stat/<t>/RESULT (CmndState, support_command.ino).
  * - Status command (CmndStatus, support_command.ino): Status 1-11 publish stat/<t>/STATUS<n>,
  *   Status with no argument publishes stat/<t>/STATUS. Status 0 publishes every section in one
@@ -95,9 +95,8 @@ export default class SimulatedTasmota {
   private energyPerChannel = false;
   /** Total, Today and Yesterday per channel (kWh), on a multi-channel meter */
   private channelEnergy?: Record<'Total' | 'Today' | 'Yesterday', number[]>;
-  private shutter = {
-    position: 0, direction: 0, target: 0, tilt: 0,
-  };
+  /** One per shutter (ShutterRelay1, ShutterRelay2, ...: two relays each) */
+  private shutters: { position: number; direction: number; target: number; tilt: number }[] = [];
 
   private readonly startedAt = Date.now();
 
@@ -126,13 +125,15 @@ export default class SimulatedTasmota {
       const split = (v: unknown) => power.map((p) => (typeof v === 'number' && sum > 0 ? (v * p) / sum : 0));
       this.channelEnergy = { Total: split(energy.Total), Today: split(energy.Today), Yesterday: split(energy.Yesterday) };
     }
-    const shutter = sn.Shutter1 as Json | undefined;
-    if (shutter) {
+    const shutterCount = Math.floor((this.config.rl as number[]).filter((r) => r === 3).length / 2);
+    for (let i = 0; i < shutterCount; i++) {
+      const shutter = sn[`Shutter${i + 1}`] as Json | undefined;
       // The fixture shows the position as reported, so flipped with ShutterInvert
-      const position = this.shutterInverted ? 100 - (shutter.Position as number) : shutter.Position as number;
-      this.shutter = {
-        position, direction: 0, target: position, tilt: (shutter.Tilt as number) ?? 0,
-      };
+      const reported = (shutter?.Position as number | undefined) ?? 0;
+      const position = this.shutterInverted(i) ? 100 - reported : reported;
+      this.shutters.push({
+        position, direction: 0, target: position, tilt: (shutter?.Tilt as number) ?? 0,
+      });
     }
   }
 
@@ -149,8 +150,10 @@ export default class SimulatedTasmota {
     return this.lightSubtype > LIGHT_SUBTYPE.NONE ? this.outputs : 0;
   }
 
-  private get hasShutter(): boolean {
-    return (this.config.rl as number[]).includes(3);
+  /** The shutter a command addresses: `ShutterPosition2` is shutter 2, unindexed is 1 */
+  private shutterAt(index: string): number | null {
+    const n = index === '' ? 1 : Number(index);
+    return n >= 1 && n <= this.shutters.length ? n - 1 : null;
   }
 
   private powerKey(index: number): string {
@@ -246,9 +249,9 @@ export default class SimulatedTasmota {
       }
       sn.ENERGY = next;
     }
-    if (sn.Shutter1) {
-      sn.Shutter1 = this.shutterJson();
-    }
+    this.shutters.forEach((_s, i) => {
+      if (sn[`Shutter${i + 1}`]) sn[`Shutter${i + 1}`] = this.shutterJson(i);
+    });
     return { ...this.sensors, sn };
   }
 
@@ -334,6 +337,8 @@ export default class SimulatedTasmota {
     const arg = payload.trim();
     const powerMatch = cmd.match(/^power(\d*)$/);
     if (powerMatch) return this.cmndPower(powerMatch[1] ? Number(powerMatch[1]) : 1, arg);
+    const shutterMatch = cmd.match(/^shutter(position|open|close|stop|tilt)(\d*)$/);
+    if (shutterMatch) return this.cmndShutter(shutterMatch[1], shutterMatch[2], arg);
 
     switch (cmd) {
       case 'state':
@@ -381,29 +386,6 @@ export default class SimulatedTasmota {
         if (!this.lightDevice) return [];
         if (/^\d+$/.test(arg)) this.speed = clamp(Number(arg), 1, 40);
         return [this.result({ Speed: this.speed })];
-      case 'shutterposition1':
-      case 'shutterposition':
-        if (!this.hasShutter || !/^\d+$/.test(arg)) return [];
-        // From MQTT, ShutterInvert takes 100 as closed (CmndShutterPosition)
-        return this.moveShutter(this.shutterInverted ? 100 - clamp(Number(arg), 0, 100) : clamp(Number(arg), 0, 100));
-      case 'shutteropen1':
-      case 'shutteropen':
-        return this.hasShutter ? this.moveShutter(100) : [];
-      case 'shutterclose1':
-      case 'shutterclose':
-        return this.hasShutter ? this.moveShutter(0) : [];
-      case 'shutterstop1':
-      case 'shutterstop':
-        if (!this.hasShutter) return [];
-        this.shutter.direction = 0;
-        this.shutter.target = this.shutter.position;
-        return [this.result({ Shutter1: this.shutterJson() })];
-      case 'shuttertilt1':
-      case 'shuttertilt':
-        if (!this.hasShutter || !/^-?\d+$/.test(arg)) return [];
-        // Clamped to the configured tilt range, [0,0] without tilt (CmndShutterSetTilt)
-        this.shutter.tilt = clamp(Number(arg), this.tiltRange[0], this.tiltRange[1]);
-        return [this.result({ Shutter1: this.shutterJson() })];
       default:
         return [this.result({ Command: 'Unknown' })];
     }
@@ -678,29 +660,59 @@ export default class SimulatedTasmota {
     return [this.result(this.lightState(false))];
   }
 
-  private moveShutter(target: number): SimMessage[] {
-    this.shutter = {
-      ...this.shutter, position: target, target, direction: 0,
+  /** ShutterPosition, ShutterOpen, ShutterClose, ShutterStop and ShutterTilt, with the shutter as index */
+  private cmndShutter(action: string, index: string, arg: string): SimMessage[] {
+    const i = this.shutterAt(index);
+    if (i === null) return [];
+    const shutter = this.shutters[i];
+    switch (action) {
+      case 'position':
+        if (!/^\d+$/.test(arg)) return [];
+        // From MQTT, ShutterInvert takes 100 as closed (CmndShutterPosition)
+        return this.moveShutter(i, this.shutterInverted(i) ? 100 - clamp(Number(arg), 0, 100) : clamp(Number(arg), 0, 100));
+      case 'open':
+        return this.moveShutter(i, 100);
+      case 'close':
+        return this.moveShutter(i, 0);
+      case 'stop':
+        shutter.direction = 0;
+        shutter.target = shutter.position;
+        break;
+      default: {
+        if (!/^-?\d+$/.test(arg)) return [];
+        // Clamped to the configured tilt range, [0,0] without tilt (CmndShutterSetTilt)
+        const [min, max] = this.tiltRange(i);
+        shutter.tilt = clamp(Number(arg), min, max);
+      }
+    }
+    return [this.result({ [`Shutter${i + 1}`]: this.shutterJson(i) })];
+  }
+
+  /** ShutterReportPosition for one shutter: `{"Shutter2":{...}}` */
+  private moveShutter(i: number, target: number): SimMessage[] {
+    this.shutters[i] = {
+      ...this.shutters[i], position: target, target, direction: 0,
     };
-    return [this.result({ Shutter1: this.shutterJson() })];
+    return [this.result({ [`Shutter${i + 1}`]: this.shutterJson(i) })];
   }
 
   /** ShutterInvert 1 (`sho` bit 0): positions over MQTT are 100 for closed (xdrv_27_shutter.ino) */
-  private get shutterInverted(): boolean {
-    return ((((this.config.sho as number[] | undefined) ?? [])[0] ?? 0) & 1) === 1;
+  private shutterInverted(i: number): boolean {
+    return ((((this.config.sho as number[] | undefined) ?? [])[i] ?? 0) & 1) === 1;
   }
 
   /** The tilt range from `sht` ([min, max, duration]) */
-  private get tiltRange(): [number, number] {
-    const [min = 0, max = 0] = ((this.config.sht as number[][] | undefined) ?? [])[0] ?? [];
+  private tiltRange(i: number): [number, number] {
+    const [min = 0, max = 0] = ((this.config.sht as number[][] | undefined) ?? [])[i] ?? [];
     return [min, max];
   }
 
   /** As JSON_SHUTTER_POS: Position and Target flipped with ShutterInvert, Direction not */
-  private shutterJson(): Json {
-    const shown = (position: number) => (this.shutterInverted ? 100 - position : position);
+  private shutterJson(i: number): Json {
+    const shutter = this.shutters[i];
+    const shown = (position: number) => (this.shutterInverted(i) ? 100 - position : position);
     return {
-      Position: shown(this.shutter.position), Direction: this.shutter.direction, Target: shown(this.shutter.target), Tilt: this.shutter.tilt,
+      Position: shown(shutter.position), Direction: shutter.direction, Target: shown(shutter.target), Tilt: shutter.tilt,
     };
   }
 }

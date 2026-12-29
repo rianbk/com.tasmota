@@ -97,7 +97,7 @@ const DRIVERS = [
 
 /** Settings worth snapshotting: the ones that change behaviour, not discovery labels */
 function keySettings(settings: Record<string, unknown>) {
-  const keep = ['relay_index', 'sensor_keys', 'ct_min', 'ct_max', 'input_index', 'input_type'];
+  const keep = ['relay_index', 'sensor_keys', 'ct_min', 'ct_max', 'input_index', 'input_type', 'shutter_index'];
   return Object.fromEntries(Object.entries(settings).filter(([k]) => keep.includes(k)));
 }
 
