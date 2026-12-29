@@ -613,11 +613,13 @@ export default class SimulatedTasmota {
    * A press of physical button <n>. Without SetOption73 it toggles output n; with it the button
    * is detached and Tasmota reports the press instead: `{"Button1":{"Action":"DOUBLE"}}` on
    * RESULT, or on BUTTON1 with SetOption4 (MqttButtonTopic, support_button_v4.ino, #124).
-   * `press` is SINGLE, DOUBLE, TRIPLE, QUAD, PENTA or HOLD.
+   * `press` is SINGLE, DOUBLE, TRIPLE, QUAD, PENTA or HOLD; with SetOption13 only SINGLE reports.
    */
   pressButton(index = 1, press = 'SINGLE'): SimMessage[] {
     const so = this.config.so as Json;
     if (so['73'] === 1 && (this.config.btn as number[] | undefined)?.[index - 1] === 1) {
+      // SetOption13: a single press at once, and nothing for multi-press or hold
+      if (so['13'] === 1 && press.toUpperCase() !== 'SINGLE') return [];
       const action = press.toUpperCase() === 'HOLD' ? (this.config.state as string[])[3] : press.toUpperCase();
       return [this.statResult(`BUTTON${index}`, { [`Button${index}`]: { Action: action } })];
     }

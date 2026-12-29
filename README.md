@@ -23,7 +23,7 @@ With several sensors that report the same reading, such as two DS18B20s, the fir
 
 Buttons and switch inputs can run Flows. In Tasmota, turn on `SetOption73 1` for buttons or `SetOption114 1` for switch inputs. This detaches them from the relay: Tasmota then reports each press instead of switching the relay, so add a Flow if you still want the button to switch it. Every Homey device of that Tasmota device then has these Flow cards, where you pick the button or input (the one with the device's relay number comes first):
 
-- **A button was pressed**: pressed once, twice, three, four or five times, or held.
+- **A button was pressed**: pressed once, twice, three, four or five times, or held. With `SetOption13 1` (instant single press), Tasmota only reports pressed once, and the card's button list says so.
 - **A switch input changed**: turned on or off, pressed, held or flipped, depending on the input's `SwitchMode`. Inputs show under their `SwitchText` name.
 - **A switch input is on**.
 

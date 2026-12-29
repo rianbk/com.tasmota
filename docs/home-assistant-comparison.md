@@ -361,7 +361,7 @@ Next in line: query `STATUS 10` when a device comes online (sensor readings, swi
 - **Home Assistant**: one device trigger per press, honouring `SetOption13` (only `SINGLE`) and `SetOption11` (swaps the single and double trigger names) (`hatasmota/button.py:23-36, 98-129`).
 - **Ours**: "A button was pressed" on every Homey device, any of single to penta or hold (#124, `lib/TasmotaDiscoveryPayload.ts:128-129, 283-288`).
 - **Tasmota**: with `SetOption73` and `SetOption13`, a press sends `SINGLE` at once and nothing else (`tasmota/tasmota_support/support_button_v4.ino:442-449`). `SetOption11` doesn't relabel what `SetOption73` reports, except on a single button with two relays (`support_button_v4.ino:512-517, 558-560`).
-- **Verdict, `SetOption13`: Align (small).** Offer only "single" in the press dropdown when `so.13` is 1. Verified.
+- **Verdict, `SetOption13`: Align (small).** Offer only "single" in the press dropdown when `so.13` is 1. Verified. **Done in #154**, differently: a Flow card's dropdown is fixed in the app manifest, the same for every device, and making it an autocomplete would change the argument's value and break existing Flows, so each button in the list carries a description saying only "pressed once" works.
 - **Verdict, `SetOption11`: Keep ours.** We report what Tasmota sends; Home Assistant's swap is wrong for most devices. Verified.
 
 ### 11.2 Switch inputs as sensors
@@ -484,7 +484,7 @@ The source of the "Home Assistant" column in `docs/support-matrix.md`.
 | Firmware version, IP | Diagnostic sensors | Device settings | Keep ours |
 | Restart reason, uptime, counters | Diagnostic sensors | No | Not applicable |
 | Battery level (`bat`) | Yes, from `STATE` | No | Done (#146) |
-| Buttons (`SetOption73`) | Triggers, honours `SetOption13` | Flow trigger, all presses | Align (small, `SetOption13`) |
+| Buttons (`SetOption73`) | Triggers, honours `SetOption13` | Flow trigger, all presses | Done (#154: the button list notes it; a card's dropdown is the same for every device) |
 | Switch inputs (`SetOption114`) | Binary sensor, modes 1-6, 9, 10, 13-16 | Tasmota Input device, modes 1, 2, 9, 10, 13-16 (#130) | Keep ours |
 | `SetOption4` | Ignored | Buttons and switches only | Keep ours |
 | Deep-sleep devices (`dslp`) | Always available | Available on Offline (#123) | Keep ours |

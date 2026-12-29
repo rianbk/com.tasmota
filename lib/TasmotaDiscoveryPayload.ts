@@ -325,6 +325,14 @@ export class TasmotaDiscoveryPayload {
   }
 
   /**
+   * SetOption13: buttons report a single press at once and nothing else, no multi-press or
+   * hold (support_button_v4.ino), so only "pressed once" can run a Flow.
+   */
+  get singlePressOnly(): boolean {
+    return this.setOptions['13'] === 1;
+  }
+
+  /**
    * Switch inputs detached from the relays (SetOption114, #124), with their SwitchMode and the
    * name Tasmota reports them under (SwitchText, `Switch<n>` by default).
    */

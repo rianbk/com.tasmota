@@ -427,7 +427,7 @@ export default class TasmotaDeviceBase extends Homey.Device {
    * device's relay number comes first: by default Tasmota's Button<n> and Switch<n> toggle
    * relay <n>, so that's the one a user expects here.
    */
-  inputChoices(kind: 'button' | 'switch'): Array<{ name: string; id: string }> {
+  inputChoices(kind: 'button' | 'switch'): Array<{ name: string; id: string; description?: string }> {
     const config = this.inputConfig();
     if (!config) return [];
     const choices = kind === 'button'
@@ -436,8 +436,11 @@ export default class TasmotaDeviceBase extends Homey.Device {
         index, id: `switch${index}`, name: name === `Switch${index}` ? `Switch ${index}` : `${name} (switch ${index})`,
       }));
     const relay = Number(this.getSetting('relay_index')) || 1;
+    // The press dropdown is the same for every device, so the button says when only one works
+    const description = kind === 'button' && config.singlePressOnly
+      ? 'Only "pressed once" works: SetOption13 is on in Tasmota' : undefined;
     return [...choices.filter((c) => c.index === relay), ...choices.filter((c) => c.index !== relay)]
-      .map(({ id, name }) => ({ id, name }));
+      .map(({ id, name }) => ({ id, name, ...(description && { description }) }));
   }
 
   /** The actions a switch input reports in its SwitchMode, named for the Flow card (#124) */

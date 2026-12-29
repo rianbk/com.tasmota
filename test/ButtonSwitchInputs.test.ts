@@ -105,6 +105,29 @@ describe('Flow cards (#124)', () => {
     expect(await card.autocomplete.button('3', { device: relay1 } as never)).toEqual([{ id: 'button3', name: 'Button 3' }]);
   });
 
+  it('with SetOption13 the buttons say only a single press works, and that is all Tasmota reports', async () => {
+    const so13 = structuredClone(fixture);
+    (so13.messages[0].payload as { so: Record<string, number> }).so['13'] = 1;
+    const {
+      t, relay1, sim, send,
+    } = await paired(so13);
+    const card = trigger(t, 'button_pressed');
+    const description = 'Only "pressed once" works: SetOption13 is on in Tasmota';
+    expect(await card.autocomplete.button('', { device: relay1 } as never)).toEqual([
+      { id: 'button1', name: 'Button 1', description },
+      { id: 'button2', name: 'Button 2', description },
+      { id: 'button3', name: 'Button 3', description },
+    ]);
+    expect(sim.pressButton(1, 'DOUBLE')).toEqual([]);
+    await send(sim.pressButton(1, 'SINGLE'));
+    expect(card.triggered.some((r) => r.state.action === 'single')).toBe(true);
+
+    // Without it, no description
+    const plain = await paired();
+    const choices = await trigger(plain.t, 'button_pressed').autocomplete.button('', { device: plain.relay1 } as never);
+    expect((choices as unknown[])[0]).toEqual({ id: 'button1', name: 'Button 1' });
+  });
+
   it('switch inputs: named choices, the actions their mode reports, the trigger and the condition', async () => {
     const {
       t, relay1, sim, send,

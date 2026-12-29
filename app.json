@@ -83,7 +83,7 @@
           "en": "[[button]] was [[press]]"
         },
         "hint": {
-          "en": "For buttons on the Tasmota device, with SetOption73 1 in Tasmota (the button then no longer switches the relay)."
+          "en": "For buttons on the Tasmota device, with SetOption73 1 in Tasmota (the button then no longer switches the relay). With SetOption13 1, Tasmota only reports single presses."
         },
         "args": [
           {
