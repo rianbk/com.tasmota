@@ -159,6 +159,8 @@ curl -X POST -H "Authorization: Bearer $T" -H 'Content-Type: application/json' \
   -d '{"args":{"reading":{"id":"measure_temperature"},"value":50}}' "$A/flowcardcondition/$U/$U%3Asensor_reading_above/run"
 ```
 
+A system capability's action card (`on`, `off`, `dim`, `temperature`, ...) runs the same way, and with a duration when the capability has the `duration` option: `h flow run-flow-card-action --uri "homey:device:${DEVICE}" --id "homey:device:${DEVICE}:dim" --args '{"dim":0.7}' --duration 5`. That `duration` is in **seconds**; the listener gets it in milliseconds per capability (`{"dim":{"duration":5000}}`), and a very long one arrives as no duration at all (#136).
+
 To check a trigger end to end, create a temporary Flow whose action posts a timeline notification (`h flow create-flow --body @flow.json`, with the trigger and action given by full card ID and no `uri`), make the reading change, count the notifications, then delete the Flow (`DELETE $A/flow/<id>`) and the notifications.
 
 To make a reading change, publish a SENSOR message to the simulated device's topic with a short Node script that reads `MQTT_URL` from `.env` (as the simulator does) without printing it. The simulator publishes its own telemetry every interval, so expect it to set the value back.
