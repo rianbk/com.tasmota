@@ -25,23 +25,46 @@ export default class TasmotaLightDriver extends TasmotaDriverBase {
     // The PWM light (or a single relay light) keeps the MAC as its id. With
     // relays before it, it is Power<n>, not Power (#86).
     const lightName = pwmIndex !== null && pwmIndex > 1 ? config.friendlyNames[pwmIndex - 1] : undefined;
-    const capabilities = config.getLightCapabilities();
-    const durations = config.durationOptions(capabilities);
+    // Colour and white unlinked: an RGB light and a white light, on consecutive outputs (#133)
+    const unlinked = config.unlinkedLight;
+    const capabilities = unlinked ? config.getLightPartCapabilities('rgb') : config.getLightCapabilities();
+    const withDurations = (caps: string[]) => {
+      const durations = config.durationOptions(caps);
+      return Object.keys(durations).length > 0 ? { capabilitiesOptions: durations } : {};
+    };
+    const lightSettings = {
+      ...config.getBaseSettings(),
+      lt_st: config.lightSubtype,
+      ct_min: config.ctRange.min,
+      ct_max: config.ctRange.max,
+    };
+    const name = lightName || (config.isIfan ? `${config.displayName} Light` : config.displayName);
     const light: TasmotaPairDevice = {
       // An iFan also pairs as a Fan device under the same name (#80)
-      name: lightName || (config.isIfan ? `${config.displayName} Light` : config.displayName),
+      name,
       data: { id: config.mac },
       capabilities,
-      ...(Object.keys(durations).length > 0 ? { capabilitiesOptions: durations } : {}),
+      ...withDurations(capabilities),
       settings: {
-        ...config.getBaseSettings(),
-        lt_st: config.lightSubtype,
-        ct_min: config.ctRange.min,
-        ct_max: config.ctRange.max,
+        ...lightSettings,
         ...(pwmIndex !== null && pwmIndex > 1 ? { relay_index: pwmIndex } : {}),
+        ...(unlinked ? { light_part: 'rgb' } : {}),
       },
     };
-    return pwmIndex === null ? light : [light, ...relayLights.map(relayLight)];
+    const parts = [light];
+    if (unlinked && pwmIndex !== null) {
+      const whiteCaps = config.getLightPartCapabilities('white');
+      // Its own friendly name, unless it's Tasmota's default ("Tasmota2")
+      const ownName = config.friendlyNames[pwmIndex];
+      parts.push({
+        name: ownName && !/^Tasmota\d*$/.test(ownName) ? ownName : `${name} White`,
+        data: { id: `${config.mac}_white` },
+        capabilities: whiteCaps,
+        ...withDurations(whiteCaps),
+        settings: { ...lightSettings, relay_index: pwmIndex + 1, light_part: 'white' },
+      });
+    }
+    return pwmIndex === null ? light : [...parts, ...relayLights.map(relayLight)];
   }
 }
 

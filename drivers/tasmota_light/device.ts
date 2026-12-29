@@ -46,7 +46,7 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
       if (dimIgnored) {
         // Homey stores dim 0 when this listener returns, though the light is on.
         // Ask for the real level once it has: the reply resets the slider.
-        this.homey.setTimeout(() => this.sendCommand('Dimmer', ''), 1000);
+        this.homey.setTimeout(() => this.sendCommand(this.dimmerKey, ''), 1000);
       } else if ('dim' in values) {
         if (values.dim === 0) {
           send(this.powerCommand, 'OFF');
@@ -55,7 +55,7 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
         if (!onoff) {
           send(this.powerCommand, 'ON');
         }
-        send('Dimmer', String(Math.round(values.dim * 100)));
+        send(this.dimmerKey, String(Math.round(values.dim * 100)));
       }
 
       // CT
@@ -131,10 +131,37 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
    */
   protected async onDiscovery(config: TasmotaDiscoveryPayload): Promise<void> {
     await this.applyDurations(config);
+    await this.applyLightPart(config);
     const index = config.lightPowerIndex;
     if (this.relayIndex !== null || this.getSetting('lt_st') === 0 || index === null || index === 1) return;
     this.log(`Light is power output ${index}: sending Power${index}`);
     await this.setSettings({ relay_index: index });
+  }
+
+  /**
+   * Which part of an unlinked light this is (#133): `rgb` or `white`, null for a whole light.
+   * A light paired before #133 on an unlinked light switched the first output, the RGB part, so
+   * it becomes that; it keeps its temperature capability, which still works through `CT`.
+   * Linked again, the RGB light is a whole light again.
+   */
+  private async applyLightPart(config: TasmotaDiscoveryPayload): Promise<void> {
+    const part = this.getSetting('light_part');
+    if (part === 'white' || this.getSetting('lt_st') === 0) return;
+    if (config.unlinkedLight && part !== 'rgb') {
+      this.log('Colour and white are unlinked: this is the RGB light');
+      await this.setSettings({ light_part: 'rgb' });
+    } else if (!config.unlinkedLight && part === 'rgb') {
+      this.log('Colour and white are linked again: this is the whole light');
+      await this.setSettings({ light_part: null });
+    }
+  }
+
+  /** `Dimmer1` and `Dimmer2` for the RGB and white parts of an unlinked light (#133), else `Dimmer` */
+  private get dimmerKey(): string {
+    const part = this.getSetting('light_part');
+    if (part === 'rgb') return 'Dimmer1';
+    if (part === 'white') return 'Dimmer2';
+    return 'Dimmer';
   }
 
   /** Power output this light switches: a SetOption30 relay light (#81), or a PWM light after relays (#86) */
@@ -189,8 +216,8 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
     const on = this.isOnText(power);
     if (on !== undefined) this.setCapabilityValueIfChanged('onoff', on);
 
-    // Dimmer
-    const dimmer = data['Dimmer'] as number | undefined;
+    // Dimmer (Dimmer1 or Dimmer2 for a part of an unlinked light, #133)
+    const dimmer = data[this.dimmerKey] as number | undefined;
     if (dimmer != null && this.hasCapability('dim')) {
       this.setCapabilityValueIfChanged('dim', dimmer / 100);
     }

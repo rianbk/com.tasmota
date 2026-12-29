@@ -86,6 +86,8 @@ export default class SimulatedTasmota {
   /** BatteryPercentage: 101 is not set (settings.ino), so STATE leaves it out */
   private batteryPercent = 101;
   private dimmer = 100;
+  /** Dimmer2, the white part of an unlinked light (SetOption37, lk 0); `dimmer` is then Dimmer1, the RGB part */
+  private whiteDimmer = 100;
   private hsb: [number, number, number] = [0, 0, 100];
   private ct = CT_MIN;
   private colorMode: 'rgb' | 'white' = 'white';
@@ -146,9 +148,15 @@ export default class SimulatedTasmota {
     return (this.config.lt_st as number) ?? 0;
   }
 
-  /** 1-based output the PWM light uses (the last one), or 0 */
+  /** Colour and white unlinked (lk 0) on an RGBW or RGBCW light: two power outputs, RGB then white */
+  private get unlinked(): boolean {
+    return this.config.lk === 0 && this.lightSubtype >= LIGHT_SUBTYPE.RGBW;
+  }
+
+  /** 1-based output the PWM light uses (the last one, or the last two when unlinked), or 0 */
   private get lightDevice(): number {
-    return this.lightSubtype > LIGHT_SUBTYPE.NONE ? this.outputs : 0;
+    if (this.lightSubtype === LIGHT_SUBTYPE.NONE) return 0;
+    return this.unlinked ? this.outputs - 1 : this.outputs;
   }
 
   /** The shutter a command addresses: `ShutterPosition2` is shutter 2, unindexed is 1 */
@@ -298,12 +306,18 @@ export default class SimulatedTasmota {
 
   private lightState(telemetry: boolean): Json {
     const st = this.lightSubtype;
-    const light: Json = { [this.powerKey(this.lightDevice)]: this.onOff(this.power[this.lightDevice - 1]), Dimmer: this.dimmer };
+    const d = this.lightDevice;
+    // Unlinked: POWER<d>, Dimmer1, POWER<d+1>, Dimmer2, always indexed (ResponseLightState)
+    const light: Json = this.unlinked
+      ? {
+        [`POWER${d}`]: this.onOff(this.power[d - 1]), Dimmer1: this.dimmer, [`POWER${d + 1}`]: this.onOff(this.power[d]), Dimmer2: this.whiteDimmer,
+      }
+      : { [this.powerKey(d)]: this.onOff(this.power[d - 1]), Dimmer: this.dimmer };
     if (st > LIGHT_SUBTYPE.SINGLE) {
       const channels = this.channels();
       light.Color = channels.map((c) => hex(c * 2.55)).join('');
       if (st >= LIGHT_SUBTYPE.RGB) light.HSBColor = this.hsb.join(',');
-      if (st === LIGHT_SUBTYPE.CW || st >= LIGHT_SUBTYPE.RGBW) light.White = this.colorMode === 'white' ? this.dimmer : 0;
+      if (st === LIGHT_SUBTYPE.CW || st >= LIGHT_SUBTYPE.RGBW) light.White = this.unlinked || this.colorMode === 'white' ? this.whiteLevel : 0;
       if (st === LIGHT_SUBTYPE.CW || st === LIGHT_SUBTYPE.RGBCW) light.CT = this.ct;
       light.Channel = channels.map(Math.round);
     }
@@ -314,13 +328,21 @@ export default class SimulatedTasmota {
     return light;
   }
 
+  /** The white channels' level: Dimmer2 when unlinked, else the one dimmer */
+  private get whiteLevel(): number {
+    return this.unlinked ? this.whiteDimmer : this.dimmer;
+  }
+
   /** Channel levels 0-100 in Tasmota's order (R, G, B, then white channels) */
   private channels(): number[] {
     const st = this.lightSubtype;
     const level = this.dimmer;
-    const rgb = this.colorMode === 'rgb' ? hsvToRgb(this.hsb[0], this.hsb[1], level) : [0, 0, 0];
+    // Unlinked, both parts shine at once, each with its own power and dimmer
+    const rgbOn = this.unlinked ? this.power[this.lightDevice - 1] : this.colorMode === 'rgb';
+    const rgb = rgbOn ? hsvToRgb(this.hsb[0], this.hsb[1], level) : [0, 0, 0];
     const warm = (this.ct - CT_MIN) / (CT_MAX - CT_MIN);
-    const white = this.colorMode === 'white' ? level : 0;
+    const whiteOn = this.unlinked ? this.power[this.lightDevice] : this.colorMode === 'white';
+    const white = whiteOn ? this.whiteLevel : 0;
     switch (st) {
       case LIGHT_SUBTYPE.CW: return [white * (1 - warm), white * warm];
       case LIGHT_SUBTYPE.RGB: return rgb;
@@ -362,12 +384,16 @@ export default class SimulatedTasmota {
       case 'fanspeed':
         return this.isIfan ? this.cmndFanSpeed(arg) : [];
       case 'dimmer':
-        return this.lightDevice ? this.cmndDimmer(arg) : [];
+      case 'dimmer0':
+      case 'dimmer1':
+      case 'dimmer2':
+        // Unindexed is Dimmer1; unlinked, 1 is RGB, 2 white and 0 both (CmndDimmer)
+        return this.lightDevice ? this.cmndDimmer(arg, cmd === 'dimmer' ? 1 : Number(cmd.slice(-1))) : [];
       case 'ct':
         if (!this.lightDevice || !/^\d+$/.test(arg)) return this.lightDevice ? [this.result(this.lightState(false))] : [];
         this.ct = clamp(Number(arg), CT_MIN, CT_MAX);
         this.colorMode = 'white';
-        return this.lightChanged();
+        return this.lightChanged(this.unlinked ? 1 : 0);
       case 'hsbcolor': {
         if (!this.lightDevice) return [];
         const parts = arg.split(',').map(Number);
@@ -646,22 +672,33 @@ export default class SimulatedTasmota {
     return [this.result({ FanSpeed: this.fanSpeed })];
   }
 
-  private cmndDimmer(arg: string): SimMessage[] {
+  private cmndDimmer(arg: string, index = 1): SimMessage[] {
+    const white = this.unlinked && index === 2;
+    const current = white ? this.whiteDimmer : this.dimmer;
     let level = Number.NaN;
-    if (arg === '+') level = Math.min(100, this.dimmer + DIMMER_STEP);
-    else if (arg === '-') level = Math.max(1, this.dimmer - DIMMER_STEP);
+    if (arg === '+') level = Math.min(100, current + DIMMER_STEP);
+    else if (arg === '-') level = Math.max(1, current - DIMMER_STEP);
     else if (/^\d+$/.test(arg)) level = Number(arg);
     if (level >= 0 && level <= 100) {
-      this.dimmer = level;
-      this.hsb[2] = level;
-      this.power[this.lightDevice - 1] = level > 0;
+      const rgbPart = !this.unlinked || index !== 2;
+      const whitePart = this.unlinked && index !== 1;
+      if (rgbPart) {
+        this.dimmer = level;
+        this.hsb[2] = level;
+        this.power[this.lightDevice - 1] = level > 0;
+      }
+      if (whitePart) {
+        this.whiteDimmer = level;
+        this.power[this.lightDevice] = level > 0;
+      }
     }
     return [this.result(this.lightState(false))];
   }
 
-  /** A colour or CT change turns the light on, as in Tasmota */
-  private lightChanged(): SimMessage[] {
-    this.power[this.lightDevice - 1] = this.dimmer > 0;
+  /** A colour or CT change turns the light on, as in Tasmota; `part` 1 is the white part of an unlinked light */
+  private lightChanged(part = 0): SimMessage[] {
+    if (part === 1) this.power[this.lightDevice] = this.whiteDimmer > 0;
+    else this.power[this.lightDevice - 1] = this.dimmer > 0;
     return [this.result(this.lightState(false))];
   }
 

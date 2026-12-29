@@ -109,6 +109,10 @@ DEVICES = {
                             shutters=1, sn={'Time': '2026-12-22T08:00:00',
                                 'Shutter1': {'Position': 0, 'Direction': 0, 'Target': 0, 'Tilt': 0},
                                 'SI7021': {'Temperature': 20.6, 'Humidity': 55.4, 'DewPoint': 11.2}, 'TempUnit': 'C'}),
+    # An RGBCW bulb with colour and white unlinked (SetOption37 128, lk 0, #133): the light takes two
+    # power outputs, RGB then white (devices_present 2), reported as POWER1/Dimmer1 and POWER2/Dimmer2
+    'rgbcw-unlinked': dict(md='Sonoff B1', mac='DC4F22A1B2D6', fn=['Patio Lamp', 'Tasmota2'], power=2, lt_st=5, lk=0, ifan=False,
+                           shutters=0, since='9.1.0', sn={'Time': '2026-12-22T08:00:00'}),
     # Two shutters on a 4-channel relay (ShutterRelay1 1, ShutterRelay2 3, #135); shutter 2 has
     # tilt set up (ShutterTiltConfig2 -90 90 ...), so `sht` differs per shutter
     'dual-shutter': dict(md='Sonoff 4CH Pro', mac='DC4F22A1B2D5', fn=['Kitchen Blind', 'Kitchen Blind 2', 'Office Blind', 'Office Blind 2'],
@@ -132,7 +136,7 @@ def relay_list(ver, d, n):
         for i in range(min(maxrl, n)):
             out[i] = 2 if d.get('so30') else 1  # SetOption30: hass_light
         return out
-    linked = True
+    linked = d.get('lk', 1) == 1 or d['lt_st'] < 4  # unlinked only matters from RGBW (LST_RGBW)
     light_idx = n + 1
     if d['lt_st'] > 0:
         light_idx = d['power'] - 1 if linked else d['power'] - 2
@@ -187,7 +191,7 @@ def config(ver, d):
         if d.get('so' + opt):
             p['so'][opt] = 1
     # 8.5.1/9.1.0 send light_controller.isCTRGBLinked() (true by default); 16.1.0 sends it only for lights
-    p['lk'] = 1 if ver != '16.1.0' or d['lt_st'] > 0 else 0
+    p['lk'] = d.get('lk', 1) if ver != '16.1.0' or d['lt_st'] > 0 else 0
     p['lt_st'] = d['lt_st']
     if ver == '16.1.0':
         p['bat'] = d.get('bat', 0)

@@ -1304,6 +1304,72 @@ exports[`Tasmota 9.1.0 rgbcw-bulb > pairing and commands 1`] = `
 }
 `;
 
+exports[`Tasmota 9.1.0 rgbcw-unlinked > pairing and commands 1`] = `
+{
+  "light": [
+    {
+      "capabilities": [
+        "onoff",
+        "dim",
+        "light_hue",
+        "light_saturation",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"dim":0.5} → Dimmer1 50",
+        "{"light_hue":0.5,"light_saturation":1} → HSBColor 180,100,50",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2D6",
+      "name": "Patio Lamp",
+      "settings": {
+        "ct_max": 500,
+        "ct_min": 153,
+        "light_part": "rgb",
+      },
+      "valuesAfterSensors": {
+        "dim": 0.5,
+        "light_hue": 0.5,
+        "light_saturation": 1,
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "dim",
+        "light_temperature",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"dim":0.5} → Dimmer2 50",
+        "{"light_temperature":0.25} → CT 240",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2D6_white",
+      "name": "Patio Lamp White",
+      "settings": {
+        "ct_max": 500,
+        "ct_min": 153,
+        "light_part": "white",
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "dim": 0.5,
+        "light_temperature": 0.25,
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
 exports[`Tasmota 9.1.0 sensor-air > pairing and commands 1`] = `
 {
   "sensor": [
@@ -2076,6 +2142,72 @@ exports[`Tasmota 16.1.0 rgbcw-bulb > pairing and commands 1`] = `
         "dim": 0.5,
         "light_hue": 0.5,
         "light_saturation": 1,
+        "light_temperature": 0.25,
+        "onoff": false,
+      },
+    },
+  ],
+}
+`;
+
+exports[`Tasmota 16.1.0 rgbcw-unlinked > pairing and commands 1`] = `
+{
+  "light": [
+    {
+      "capabilities": [
+        "onoff",
+        "dim",
+        "light_hue",
+        "light_saturation",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power ON",
+        "{"dim":0.5} → Dimmer1 50",
+        "{"light_hue":0.5,"light_saturation":1} → HSBColor 180,100,50",
+        "{"onoff":false} → Power OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2D6",
+      "name": "Patio Lamp",
+      "settings": {
+        "ct_max": 500,
+        "ct_min": 153,
+        "light_part": "rgb",
+      },
+      "valuesAfterSensors": {
+        "dim": 0.5,
+        "light_hue": 0.5,
+        "light_saturation": 1,
+        "onoff": false,
+      },
+    },
+    {
+      "capabilities": [
+        "onoff",
+        "dim",
+        "light_temperature",
+        "measure_signal_strength",
+        "measure_wifi_percent",
+      ],
+      "commands": [
+        "{"onoff":true} → Power2 ON",
+        "{"dim":0.5} → Dimmer2 50",
+        "{"light_temperature":0.25} → CT 240",
+        "{"onoff":false} → Power2 OFF",
+      ],
+      "errors": [],
+      "id": "DC4F22A1B2D6_white",
+      "name": "Patio Lamp White",
+      "settings": {
+        "ct_max": 500,
+        "ct_min": 153,
+        "light_part": "white",
+        "relay_index": 2,
+      },
+      "valuesAfterSensors": {
+        "dim": 0.5,
         "light_temperature": 0.25,
         "onoff": false,
       },

@@ -511,6 +511,21 @@ export class TasmotaDiscoveryPayload {
    * light: an iFan's light, or relays shown as lights with SetOption30) Tasmota
    * has no Dimmer command, so the light is on/off only (#80).
    */
+  /**
+   * Colour and white unlinked (SetOption37 128, `lk` 0) on an RGBW or RGBCW light: Tasmota runs
+   * them as two lights on consecutive power outputs, RGB (`Dimmer1`) then white (`Dimmer2`),
+   * xdrv_04_light.ino `ResponseLightState` (#133)
+   */
+  get unlinkedLight(): boolean {
+    return this.raw.lk === 0 && this.lightSubtype >= LIGHT_RGBW;
+  }
+
+  /** Capabilities for the RGB or white part of an unlinked light (#133) */
+  getLightPartCapabilities(part: 'rgb' | 'white'): string[] {
+    if (part === 'rgb') return ['onoff', 'dim', 'light_hue', 'light_saturation', ...WIFI_CAPABILITIES];
+    return ['onoff', 'dim', ...(this.lightSubtype === LIGHT_RGBCW ? ['light_temperature'] : []), ...WIFI_CAPABILITIES];
+  }
+
   getLightCapabilities(): string[] {
     const lt = this.lightSubtype;
     const caps = lt > 0 ? ['onoff', 'dim'] : ['onoff'];
