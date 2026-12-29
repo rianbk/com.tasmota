@@ -94,6 +94,8 @@ export default class SimulatedTasmota {
   private fade = false;
   private speed = 1;
   private powerOnState = 3;
+  /** SetOption17: Color in decimal instead of hex */
+  private decimalColor = false;
   /** SetOption129: energy per channel instead of summed */
   private energyPerChannel = false;
   /** Total, Today and Yesterday per channel (kWh), on a multi-channel meter */
@@ -113,6 +115,7 @@ export default class SimulatedTasmota {
     this.mac = this.config.mac as string;
     this.topic = this.config.t as string;
     this.name = ((this.config.fn as (string | null)[])[0] ?? this.config.dn) as string;
+    this.decimalColor = (this.config.so as Json | undefined)?.['17'] === 1;
 
     // devices_present: friendly names are filled up to it (and to at least one);
     // a device that reports no outputs at all has none
@@ -315,7 +318,10 @@ export default class SimulatedTasmota {
       : { [this.powerKey(d)]: this.onOff(this.power[d - 1]), Dimmer: this.dimmer };
     if (st > LIGHT_SUBTYPE.SINGLE) {
       const channels = this.channels();
-      light.Color = channels.map((c) => hex(c * 2.55)).join('');
+      // SetOption17: decimal 0-255 per channel, else hex (LightGetColor)
+      light.Color = this.decimalColor
+        ? channels.map((c) => Math.round(c * 2.55)).join(',')
+        : channels.map((c) => hex(c * 2.55)).join('');
       if (st >= LIGHT_SUBTYPE.RGB) light.HSBColor = this.hsb.join(',');
       if (st === LIGHT_SUBTYPE.CW || st >= LIGHT_SUBTYPE.RGBW) light.White = this.unlinked || this.colorMode === 'white' ? this.whiteLevel : 0;
       if (st === LIGHT_SUBTYPE.CW || st === LIGHT_SUBTYPE.RGBCW) light.CT = this.ct;
@@ -368,6 +374,10 @@ export default class SimulatedTasmota {
         return [this.result(this.state())];
       case 'status':
         return this.cmndStatus(arg);
+      case 'setoption17':
+        if (/^(1|on)$/i.test(arg)) this.decimalColor = true;
+        else if (/^(0|off)$/i.test(arg)) this.decimalColor = false;
+        return [this.result({ SetOption17: this.onOff(this.decimalColor) })];
       case 'setoption129':
         if (/^(1|on)$/i.test(arg)) this.energyPerChannel = true;
         else if (/^(0|off)$/i.test(arg)) this.energyPerChannel = false;

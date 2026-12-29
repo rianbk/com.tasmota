@@ -178,7 +178,7 @@ Next in line: query `STATUS 10` when a device comes online (sensor readings, swi
 - **Ours**: `light_mode` is `temperature` when the first six characters of `Color` are `000000` (`drivers/tasmota_light/device.ts:169-178`).
 - **Tasmota**: with `SetOption17 1`, `Color` is decimal, `"0,0,0,255,0"` (`xdrv_04_light.ino:1443-1447`). `White` is reported for CCT, RGBW and RGBCW (`xdrv_04_light.ino:1496-1499`).
 - **Effect**: with `SetOption17 1`, `light_mode` is always `color`.
-- **Verdict: Align (small).** Use `White` > 0 (or parse both `Color` forms). `so.17` is in discovery. Verified.
+- **Verdict: Align (small).** Use `White` > 0 (or parse both `Color` forms). `so.17` is in discovery. Verified. **Done in #153.**
 
 ### 5.5 White channel of an RGBW light
 
@@ -461,7 +461,7 @@ The source of the "Home Assistant" column in `docs/support-matrix.md`.
 | PWM light, dimmer, CT, RGB | Yes | Yes | Keep ours |
 | Linked or unlinked white (`lk`) | Yes, unlinked split in two | Linked only; unlinked dim doesn't update | Done (#149) |
 | `SetOption68` (channel per light) | Yes | No | Gap (medium) |
-| `SetOption17` decimal colour | Yes | `light_mode` wrong | Align (small) |
+| `SetOption17` decimal colour | Yes | `light_mode` wrong | Done (#153) |
 | RGBW white channel | Yes (`White`) | No | Gap (small) |
 | Transitions | Per command (`Fade`, `Speed`) | Device settings only | Done (#148) |
 | TuyaMCU dimmers (`ty`) | `Dimmer3`, no transitions | Not read | Gap (small) |

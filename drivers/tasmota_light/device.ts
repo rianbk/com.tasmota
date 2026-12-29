@@ -156,6 +156,25 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
     }
   }
 
+  /**
+   * Colour or white, from a light state. A linked RGBW or RGBCW light is one or the other, and
+   * reports `White` 0 in colour (ResponseLightState, xdrv_04_light.ino), as Home Assistant reads
+   * it. The RGB part of an unlinked light (#133) runs alongside its white, so it, and firmware
+   * without `White`, go by whether `Color`'s RGB channels are off. `Color` is hex ("FF8000") or,
+   * with SetOption17, decimal ("255,128,0").
+   */
+  private lightMode(data: Record<string, unknown>): 'color' | 'temperature' | undefined {
+    const white = data['White'];
+    if (typeof white === 'number' && this.getSetting('light_part') !== 'rgb') return white > 0 ? 'temperature' : 'color';
+    const color = data['Color'];
+    if (typeof color !== 'string') return undefined;
+    const rgb = color.includes(',')
+      ? color.split(',').slice(0, 3).map(Number)
+      : [0, 2, 4].map((i) => parseInt(color.slice(i, i + 2), 16));
+    if (rgb.length < 3 || rgb.some((c) => Number.isNaN(c))) return undefined;
+    return rgb.every((c) => c === 0) ? 'temperature' : 'color';
+  }
+
   /** `Dimmer1` and `Dimmer2` for the RGB and white parts of an unlinked light (#133), else `Dimmer` */
   private get dimmerKey(): string {
     const part = this.getSetting('light_part');
@@ -246,15 +265,9 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
       }
     }
 
-    // Determine light_mode from state
     if (this.hasCapability('light_mode')) {
-      const color = data['Color'] as string | undefined;
-      if (color != null) {
-        // If first 6 hex digits are "000000", it's in CT/white mode
-        const rgbPart = color.slice(0, 6);
-        const mode = rgbPart === '000000' ? 'temperature' : 'color';
-        this.setCapabilityValueIfChanged('light_mode', mode);
-      }
+      const mode = this.lightMode(data);
+      if (mode) this.setCapabilityValueIfChanged('light_mode', mode);
     }
 
     const settingsUpdate: Record<string, unknown> = {};
