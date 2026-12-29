@@ -125,7 +125,8 @@ describe('shutter', () => {
     });
     expect(json(device.command('ShutterOpen', '')[0].payload).Shutter1.Position).toBe(100);
     expect(json(device.command('ShutterClose', '')[0].payload).Shutter1.Position).toBe(0);
-    expect(json(device.command('ShutterTilt', '50')[0].payload).Shutter1.Tilt).toBe(50);
+    // Tilt is clamped to the configured range: [0,0] when tilt isn't set up (CmndShutterSetTilt, #134)
+    expect(json(device.command('ShutterTilt', '50')[0].payload).Shutter1.Tilt).toBe(0);
     expect(json(device.command('ShutterStop', '')[0].payload).Shutter1.Direction).toBe(0);
   });
 });

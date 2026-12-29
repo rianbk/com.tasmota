@@ -89,7 +89,7 @@ describe('a shutter with a sensor (THR320D in shutter mode)', () => {
     const t = await createTestHomey();
     t.receiveFixture(loadFixture('16.1.0', 'thr320d-shutter'));
     const [candidate] = await (await t.driver(TasmotaShutterDriver)).onPairListDevices();
-    expect(candidate.capabilities).toEqual(['windowcoverings_set', 'windowcoverings_state', 'windowcoverings_tilt_set', ...READINGS, ...WIFI]);
+    expect(candidate.capabilities).toEqual(['windowcoverings_set', 'windowcoverings_state', ...READINGS, ...WIFI]);
   });
 
   it('a shutter paired before #115 gains the readings', async () => {
@@ -99,7 +99,7 @@ describe('a shutter with a sensor (THR320D in shutter mode)', () => {
 
   it('a shutter without a sensor gains nothing', async () => {
     const { devices: [shutter] } = await restartWith('shutter', TasmotaShutterDriver, TasmotaShutterDevice);
-    expect(shutter.getCapabilities()).toEqual(['windowcoverings_set', 'windowcoverings_state', 'windowcoverings_tilt_set', ...WIFI]);
+    expect(shutter.getCapabilities()).toEqual(['windowcoverings_set', 'windowcoverings_state', ...WIFI]); // tilt removed: not set up (#134)
   });
 });
 

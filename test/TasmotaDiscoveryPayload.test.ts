@@ -280,10 +280,20 @@ describe('getShutterCapabilities', () => {
     expect(caps).toContain('measure_signal_strength');
   });
 
-  it('includes tilt when sht config present', () => {
-    const p = new TasmotaDiscoveryPayload(makeRaw({ rl: [RELAY_SHUTTER, RELAY_SHUTTER], lt_st: 0, sht: [[0, 0, 0]] }));
-    const caps = p.getShutterCapabilities();
-    expect(caps).toContain('windowcoverings_tilt_set');
+  it('includes tilt only when sht sets up a range and duration (#134)', () => {
+    const shutter = (sht: number[][]) => new TasmotaDiscoveryPayload(makeRaw({ rl: [RELAY_SHUTTER, RELAY_SHUTTER], lt_st: 0, sht }));
+    expect(shutter([[0, 0, 0]]).getShutterCapabilities()).not.toContain('windowcoverings_tilt_set'); // Tasmota's default
+    expect(shutter([[-90, 90, 0]]).getShutterCapabilities()).not.toContain('windowcoverings_tilt_set');
+    expect(shutter([[-90, 90, 24]]).getShutterCapabilities()).toContain('windowcoverings_tilt_set');
+    expect(shutter([[-90, 90, 24]]).shutterTilt()).toEqual({ min: -90, max: 90 });
+  });
+
+  it('reads ShutterInvert from sho bit 0 (#134)', () => {
+    const shutter = (sho: number[]) => new TasmotaDiscoveryPayload(makeRaw({ rl: [RELAY_SHUTTER, RELAY_SHUTTER], lt_st: 0, sho }));
+    expect(shutter([0]).shutterInverted()).toBe(false);
+    expect(shutter([1]).shutterInverted()).toBe(true);
+    expect(shutter([3]).shutterInverted()).toBe(true);
+    expect(shutter([2]).shutterInverted()).toBe(false);
   });
 });
 

@@ -126,8 +126,10 @@ export default class SimulatedTasmota {
     }
     const shutter = sn.Shutter1 as Json | undefined;
     if (shutter) {
+      // The fixture shows the position as reported, so flipped with ShutterInvert
+      const position = this.shutterInverted ? 100 - (shutter.Position as number) : shutter.Position as number;
       this.shutter = {
-        position: shutter.Position as number, direction: 0, target: shutter.Position as number, tilt: (shutter.Tilt as number) ?? 0,
+        position, direction: 0, target: position, tilt: (shutter.Tilt as number) ?? 0,
       };
     }
   }
@@ -243,9 +245,7 @@ export default class SimulatedTasmota {
       sn.ENERGY = next;
     }
     if (sn.Shutter1) {
-      sn.Shutter1 = {
-        Position: this.shutter.position, Direction: this.shutter.direction, Target: this.shutter.target, Tilt: this.shutter.tilt,
-      };
+      sn.Shutter1 = this.shutterJson();
     }
     return { ...this.sensors, sn };
   }
@@ -374,7 +374,9 @@ export default class SimulatedTasmota {
         return [this.result({ Speed: this.speed })];
       case 'shutterposition1':
       case 'shutterposition':
-        return this.hasShutter && /^\d+$/.test(arg) ? this.moveShutter(clamp(Number(arg), 0, 100)) : [];
+        if (!this.hasShutter || !/^\d+$/.test(arg)) return [];
+        // From MQTT, ShutterInvert takes 100 as closed (CmndShutterPosition)
+        return this.moveShutter(this.shutterInverted ? 100 - clamp(Number(arg), 0, 100) : clamp(Number(arg), 0, 100));
       case 'shutteropen1':
       case 'shutteropen':
         return this.hasShutter ? this.moveShutter(100) : [];
@@ -390,7 +392,8 @@ export default class SimulatedTasmota {
       case 'shuttertilt1':
       case 'shuttertilt':
         if (!this.hasShutter || !/^-?\d+$/.test(arg)) return [];
-        this.shutter.tilt = clamp(Number(arg), -90, 90);
+        // Clamped to the configured tilt range, [0,0] without tilt (CmndShutterSetTilt)
+        this.shutter.tilt = clamp(Number(arg), this.tiltRange[0], this.tiltRange[1]);
         return [this.result({ Shutter1: this.shutterJson() })];
       default:
         return [this.result({ Command: 'Unknown' })];
@@ -673,9 +676,22 @@ export default class SimulatedTasmota {
     return [this.result({ Shutter1: this.shutterJson() })];
   }
 
+  /** ShutterInvert 1 (`sho` bit 0): positions over MQTT are 100 for closed (xdrv_27_shutter.ino) */
+  private get shutterInverted(): boolean {
+    return ((((this.config.sho as number[] | undefined) ?? [])[0] ?? 0) & 1) === 1;
+  }
+
+  /** The tilt range from `sht` ([min, max, duration]) */
+  private get tiltRange(): [number, number] {
+    const [min = 0, max = 0] = ((this.config.sht as number[][] | undefined) ?? [])[0] ?? [];
+    return [min, max];
+  }
+
+  /** As JSON_SHUTTER_POS: Position and Target flipped with ShutterInvert, Direction not */
   private shutterJson(): Json {
+    const shown = (position: number) => (this.shutterInverted ? 100 - position : position);
     return {
-      Position: this.shutter.position, Direction: this.shutter.direction, Target: this.shutter.target, Tilt: this.shutter.tilt,
+      Position: shown(this.shutter.position), Direction: this.shutter.direction, Target: shown(this.shutter.target), Tilt: this.shutter.tilt,
     };
   }
 }

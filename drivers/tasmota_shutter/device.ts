@@ -1,16 +1,25 @@
 import TasmotaDeviceBase from '../TasmotaDeviceBase.js';
+import type TasmotaMqttApp from '../../app.js';
+import type { TasmotaDiscoveryPayload } from '../../lib/TasmotaDiscoveryPayload.js';
+
+const TILT = 'windowcoverings_tilt_set';
 
 /**
- * Tasmota shutter/blind device.
- * Handles position, direction, and optional tilt control.
+ * Tasmota shutter/blind device: position, direction and, when Tasmota has tilt set up, tilt.
+ * With `ShutterInvert 1` Tasmota reports and takes positions as 100 for closed, so they're flipped
+ * both ways; the direction isn't (xdrv_27_shutter.ino). Tilt is in Tasmota's range from `sht`,
+ * often -90 to 90, mapped to Homey's 0 to 1 (#134).
  */
 export default class TasmotaShutterDevice extends TasmotaDeviceBase {
+  private tiltListening = false;
+
   async onInit(): Promise<void> {
     await super.onInit();
 
     this.registerCapabilityListener('windowcoverings_set', async (value: number) => {
-      // Homey: 0=closed, 1=open; Tasmota: 0=closed, 100=open
-      this.sendCommand('ShutterPosition', String(Math.round(value * 100)));
+      // Homey: 0=closed, 1=open; Tasmota: 0=closed, 100=open (100=closed with ShutterInvert)
+      const percent = Math.round(value * 100);
+      this.sendCommand('ShutterPosition', String(this.inverted() ? 100 - percent : percent));
     });
 
     this.registerCapabilityListener('windowcoverings_state', async (value: string) => {
@@ -19,22 +28,64 @@ export default class TasmotaShutterDevice extends TasmotaDeviceBase {
       else this.sendCommand('ShutterStop', '');
     });
 
-    if (this.hasCapability('windowcoverings_tilt_set')) {
-      this.registerCapabilityListener('windowcoverings_tilt_set', async (value: number) => {
-        this.sendCommand('ShutterTilt', String(Math.round(value * 100)));
-      });
+    this.listenToTilt();
+  }
+
+  private config(): TasmotaDiscoveryPayload | undefined {
+    return (this.homey.app as TasmotaMqttApp).discoveryManager.getDevice(this.getSetting('mac') as string)?.config;
+  }
+
+  private inverted(): boolean {
+    return this.config()?.shutterInverted() ?? false;
+  }
+
+  private listenToTilt(): void {
+    if (this.tiltListening || !this.hasCapability(TILT)) return;
+    this.tiltListening = true;
+    this.registerCapabilityListener(TILT, async (value: number) => {
+      const tilt = this.config()?.shutterTilt();
+      if (!tilt) return;
+      this.sendCommand('ShutterTilt', String(Math.round(tilt.min + value * (tilt.max - tilt.min))));
+    });
+  }
+
+  /**
+   * Tilt only when Tasmota has it set up. Shutters paired before #134 got the slider whenever
+   * discovery had `sht`, which it always has, so it's removed there: Tasmota clamps tilt to a
+   * 0 to 0 range, so the slider and its Flow cards did nothing. Added if tilt is set up later.
+   */
+  protected override async onDiscovery(config: TasmotaDiscoveryPayload): Promise<void> {
+    const supported = config.shutterTilt() !== null;
+    if (supported === this.hasCapability(TILT)) return;
+    if (supported) {
+      this.log('Tilt is set up in Tasmota, adding it');
+      await this.addCapability(TILT);
+      this.listenToTilt();
+    } else {
+      this.log('Tilt is not set up in Tasmota, removing it');
+      await this.removeCapability(TILT);
     }
   }
 
   protected override onTasmotaState(data: Record<string, unknown>): void {
     super.onTasmotaState(data);
+    this.onShutter(data);
+  }
 
-    // Shutter state: {"Shutter1":{"Position":90,"Direction":0,"Target":100,"Tilt":0}}
+  /** Tasmota reports the position in SENSOR telemetry, not in STATE (#134) */
+  protected override onTasmotaSensor(data: Record<string, unknown>): void {
+    super.onTasmotaSensor(data);
+    this.onShutter(data);
+  }
+
+  /** `{"Shutter1":{"Position":90,"Direction":0,"Target":100,"Tilt":0}}` from RESULT or SENSOR */
+  private onShutter(data: Record<string, unknown>): void {
     const shutter = data['Shutter1'] as Record<string, unknown> | undefined;
-    if (!shutter) return;
+    if (!shutter || typeof shutter !== 'object') return;
 
     if (typeof shutter['Position'] === 'number') {
-      this.setCapabilityValueIfChanged('windowcoverings_set', shutter['Position'] / 100);
+      const percent = this.inverted() ? 100 - shutter['Position'] : shutter['Position'];
+      this.setCapabilityValueIfChanged('windowcoverings_set', percent / 100);
     }
 
     if (typeof shutter['Direction'] === 'number') {
@@ -45,8 +96,10 @@ export default class TasmotaShutterDevice extends TasmotaDeviceBase {
       this.setCapabilityValueIfChanged('windowcoverings_state', state);
     }
 
-    if (typeof shutter['Tilt'] === 'number' && this.hasCapability('windowcoverings_tilt_set')) {
-      this.setCapabilityValueIfChanged('windowcoverings_tilt_set', shutter['Tilt'] / 100);
+    const tilt = this.config()?.shutterTilt();
+    if (typeof shutter['Tilt'] === 'number' && tilt && this.hasCapability(TILT)) {
+      const value = (shutter['Tilt'] - tilt.min) / (tilt.max - tilt.min);
+      this.setCapabilityValueIfChanged(TILT, Math.max(0, Math.min(1, value)));
     }
   }
 }

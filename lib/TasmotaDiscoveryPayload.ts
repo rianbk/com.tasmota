@@ -531,12 +531,29 @@ export class TasmotaDiscoveryPayload {
     return POWER_CAPABILITIES.filter((cap) => capabilities.includes(cap));
   }
 
+  /**
+   * A shutter's tilt range in Tasmota's units (often -90 to 90), or null without tilt (#134).
+   * Discovery's `sht` has `[min, max, duration]` for every shutter, `[0,0,0]` when tilt isn't set
+   * up (xdrv_12_discovery.ino); like Home Assistant, tilt needs a duration and min other than max.
+   */
+  shutterTilt(index = 0): { min: number; max: number } | null {
+    const [min, max, duration] = this.raw.sht?.[index] ?? [];
+    if (typeof min !== 'number' || typeof max !== 'number' || !duration || min === max) return null;
+    return { min, max };
+  }
+
+  /**
+   * Whether a shutter has `ShutterInvert 1` (`sho` bit 0): Tasmota then reports and takes positions
+   * as 100 for closed over MQTT (xdrv_27_shutter.ino), so the app flips them (#134)
+   */
+  shutterInverted(index = 0): boolean {
+    return ((this.raw.sho?.[index] ?? 0) & 1) === 1;
+  }
+
   /** Get capabilities list for a shutter device */
   getShutterCapabilities(sensors?: SensorsPayload | null): string[] {
     const caps = ['windowcoverings_set', 'windowcoverings_state'];
-    if (this.raw.sht && this.raw.sht.length > 0) {
-      caps.push('windowcoverings_tilt_set');
-    }
+    if (this.shutterTilt()) caps.push('windowcoverings_tilt_set');
     caps.push(...TasmotaDiscoveryPayload.sensorReadingCapabilities(sensors));
     caps.push(...WIFI_CAPABILITIES);
     return caps;

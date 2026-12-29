@@ -13,7 +13,7 @@ Control your Tasmota-flashed devices directly from Homey using MQTT. Devices are
 | **Light** | light | on/off, dimming, color temperature, RGB color |
 | **Switch/Relay** | socket | on/off; power, energy, voltage and current on devices with an energy monitor (per relay on multi-channel meters such as the Shelly 2.5); sensor readings on relay 1 when the device also has a sensor |
 | **Sensor** | sensor | temperature, humidity, pressure, light level, CO2, particulates (PM1, PM2.5, PM10), UV index, distance |
-| **Shutter/Blind** | blinds | position, direction, tilt; sensor readings when the device also has a sensor |
+| **Shutter/Blind** | blinds | position, direction, tilt when it's set up in Tasmota; follows `ShutterInvert`; sensor readings when the device also has a sensor |
 | **Input** | sensor | a door contact, motion sensor or other switch input as its own device: contact, motion or generic alarm |
 | **Fan** (iFan) | fan | fan on/off (on resumes the last speed), fan speed (Homey slider and Flow cards, plus a "Set fan speed to off/low/medium/high" action). The iFan's light pairs separately as a Light device. |
 

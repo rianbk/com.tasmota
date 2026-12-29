@@ -6,7 +6,7 @@ import TasmotaShutterDevice from '../drivers/tasmota_shutter/device.js';
 import { createDeviceUnderTest } from './helpers/homey.js';
 
 /**
- * Tests for TasmotaShutterDevice logic.
+ * Tests for TasmotaShutterDevice logic. Tilt and ShutterInvert need discovery: ShutterFixes.test.ts.
  */
 
 /** The real TasmotaShutterDevice on the test harness, with a spy for capability writes */
@@ -66,11 +66,6 @@ describe('TasmotaShutterDevice capability listeners', () => {
     await device.coveringsStateListener('idle');
     expect(device.commands).toEqual([{ command: 'ShutterStop', payload: '' }]);
   });
-
-  it('windowcoverings_tilt_set 0.75 sends ShutterTilt 75', async () => {
-    await device.coveringsTiltListener!(0.75);
-    expect(device.commands).toEqual([{ command: 'ShutterTilt', payload: '75' }]);
-  });
 });
 
 describe('TasmotaShutterDevice state sync', () => {
@@ -94,11 +89,6 @@ describe('TasmotaShutterDevice state sync', () => {
   it('Direction -1 means closing (down)', async () => {
     device.onTasmotaState({ Shutter1: { Position: 50, Direction: -1 } });
     expect(device.setCapabilityValueSpy).toHaveBeenCalledWith('windowcoverings_state', 'down');
-  });
-
-  it('Tilt value is parsed when capability present', async () => {
-    device.onTasmotaState({ Shutter1: { Position: 0, Direction: 0, Tilt: 45 } });
-    expect(device.setCapabilityValueSpy).toHaveBeenCalledWith('windowcoverings_tilt_set', 0.45);
   });
 
   it('Tilt is ignored when capability not present', async () => {
