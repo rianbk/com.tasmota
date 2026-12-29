@@ -45,7 +45,8 @@ export interface TestHomey {
     driver: TasmotaDriverBase, cls: DeviceClass<T>, init: TasmotaPairDevice | DeviceInit,
   ): Promise<TestDevice<T>>;
   /** Change capabilities as a user would in the Homey app: runs the device's listeners, then stores the values */
-  setFromUser(device: TasmotaDeviceBase, values: Record<string, unknown>): Promise<void>;
+  /** As Homey calls the listeners; `options` per capability, such as a Flow card's `{ duration }` */
+  setFromUser(device: TasmotaDeviceBase, values: Record<string, unknown>, options?: Record<string, Record<string, unknown>>): Promise<void>;
 }
 
 function createStubHomey(settings: Record<string, unknown>): StubHomey {
@@ -159,16 +160,16 @@ export async function createTestHomey(appSettings: Record<string, unknown> = { s
       await device.onInit();
       return device as never;
     },
-    async setFromUser(device, values) {
+    async setFromUser(device, values, options = {}) {
       const d = device as TestDevice;
       const multi = d.multipleListeners.find((m) => Object.keys(values).every((k) => m.capabilities.includes(k)));
       if (multi) {
-        await multi.listener(values, {});
+        await multi.listener(values, options);
       } else {
         for (const [cap, value] of Object.entries(values)) {
           const listener = d.capabilityListeners.get(cap);
           if (!listener) throw new Error(`No capability listener for ${cap}`);
-          await listener(value, {});
+          await listener(value, options[cap] ?? {});
         }
       }
       for (const [cap, value] of Object.entries(values)) await d.setCapabilityValue(cap, value);

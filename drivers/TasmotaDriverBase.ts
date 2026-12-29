@@ -7,7 +7,7 @@ export interface TasmotaPairDevice {
   data: { id: string };
   capabilities: string[];
   /** Titles for the sub-capabilities of extra sensors, e.g. "Temperature (DS18B20-2)" (#122) */
-  capabilitiesOptions?: Record<string, { title: { en: string } }>;
+  capabilitiesOptions?: Record<string, { title?: { en: string }; duration?: boolean }>;
   settings: Record<string, unknown>;
   /** Which sensor shows each plain reading capability (#122) */
   store?: Record<string, unknown>;
@@ -51,7 +51,7 @@ export default class TasmotaDriverBase extends Homey.Driver {
     const owners = TasmotaDiscoveryPayload.readingOwners(sensors);
     for (const candidate of candidates) {
       const own = Object.fromEntries(Object.entries(options).filter(([cap]) => candidate.capabilities.includes(cap)));
-      if (Object.keys(own).length > 0) candidate.capabilitiesOptions = own;
+      if (Object.keys(own).length > 0) candidate.capabilitiesOptions = { ...candidate.capabilitiesOptions, ...own };
       const shown = Object.fromEntries(Object.entries(owners).filter(([cap]) => candidate.capabilities.includes(cap)));
       if (Object.keys(shown).length > 0) candidate.store = { [READING_OWNERS]: shown };
     }

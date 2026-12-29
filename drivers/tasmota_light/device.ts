@@ -1,5 +1,6 @@
 import TasmotaDeviceBase from '../TasmotaDeviceBase.js';
-import type { TasmotaDiscoveryPayload } from '../../lib/TasmotaDiscoveryPayload.js';
+import { type TasmotaDiscoveryPayload, DURATION_CAPABILITIES } from '../../lib/TasmotaDiscoveryPayload.js';
+import type TasmotaMqttApp from '../../app.js';
 
 /**
  * Tasmota light device.
@@ -15,19 +16,25 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
     const lightCaps = ['onoff', 'dim', 'light_temperature', 'light_hue', 'light_saturation', 'light_mode']
       .filter((c) => this.hasCapability(c));
 
-    this.registerMultipleCapabilityListener(lightCaps, async (values) => {
+    this.registerMultipleCapabilityListener(lightCaps, async (values, options) => {
       const onoff = values.onoff ?? this.getCapabilityValue('onoff');
       // A Flow that turns the light on and dims it to 0 conflicts: onoff leads,
       // so turn on and disregard the dim value (Homey lights best practice, #90)
       const dimIgnored = values.onoff === true && values.dim === 0;
+      // A Flow card's duration ("in 5 seconds", #136): a one-off fade before each change
+      const speed = this.fadeSpeed(values, options, dimIgnored);
+      const send = (command: string, payload: string) => {
+        if (speed !== null) this.sendCommand('Speed2', String(speed));
+        this.sendCommand(command, payload);
+      };
 
       // onoff takes precedence
       if ('onoff' in values) {
         if (!values.onoff) {
-          this.sendCommand(this.powerCommand, 'OFF');
+          send(this.powerCommand, 'OFF');
           return;
         }
-        this.sendCommand(this.powerCommand, 'ON');
+        send(this.powerCommand, 'ON');
       }
 
       // If device is off and only color/temp/mode changed (no onoff/dim), don't turn on
@@ -42,13 +49,13 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
         this.homey.setTimeout(() => this.sendCommand('Dimmer', ''), 1000);
       } else if ('dim' in values) {
         if (values.dim === 0) {
-          this.sendCommand(this.powerCommand, 'OFF');
+          send(this.powerCommand, 'OFF');
           return;
         }
         if (!onoff) {
-          this.sendCommand(this.powerCommand, 'ON');
+          send(this.powerCommand, 'ON');
         }
-        this.sendCommand('Dimmer', String(Math.round(values.dim * 100)));
+        send('Dimmer', String(Math.round(values.dim * 100)));
       }
 
       // CT
@@ -57,7 +64,7 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
         const ctMin = settings.ct_min as number ?? 153;
         const ctMax = settings.ct_max as number ?? 500;
         const ct = Math.round(ctMin + values.light_temperature * (ctMax - ctMin));
-        this.sendCommand('CT', String(ct));
+        send('CT', String(ct));
       }
 
       // HSBColor
@@ -65,7 +72,7 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
         const hue = values.light_hue ?? this.getCapabilityValue('light_hue') ?? 0;
         const sat = values.light_saturation ?? this.getCapabilityValue('light_saturation') ?? 0;
         const d = (dimIgnored ? undefined : values.dim) ?? this.getCapabilityValue('dim') ?? 1;
-        this.sendCommand('HSBColor', `${Math.round(hue * 360)},${Math.round(sat * 100)},${Math.round(d * 100)}`);
+        send('HSBColor', `${Math.round(hue * 360)},${Math.round(sat * 100)},${Math.round(d * 100)}`);
       }
 
       // light_mode: no command needed — mode is implicit from the last CT or HSBColor sent
@@ -73,10 +80,57 @@ export default class TasmotaLightDevice extends TasmotaDeviceBase {
   }
 
   /**
+   * The `Speed2` for a Flow card's duration, or null without one (#136). Tasmota's Speed is in half
+   * seconds for a 0 to 100% fade, so it's scaled to the brightness change, as Home Assistant does
+   * (hatasmota/light.py); with SetOption117 it's the time of any fade. 1 to 40 (20 s for a full
+   * fade); 0, no fade, for a duration of 0. A colour or temperature change counts as a full one.
+   */
+  private fadeSpeed(values: Record<string, unknown>, options: Record<string, { duration?: unknown } | undefined> | undefined, dimIgnored: boolean): number | null {
+    const durations = Object.values(options ?? {}).map((o) => o?.duration).filter((d): d is number => typeof d === 'number');
+    const config = this.discoveryConfig();
+    if (durations.length === 0 || !config?.fadesOnRequest) return null;
+    const duration = Math.max(...durations);
+    if (duration <= 0) return 0;
+    const halfSeconds = duration / 500;
+    if (config.fadeFixedDuration) return Math.min(40, Math.max(1, Math.round(halfSeconds)));
+    const level = (this.getCapabilityValue('dim') as number | null) ?? 1;
+    const from = this.getCapabilityValue('onoff') ? level : 0;
+    let to = values.onoff === false ? 0 : level;
+    if (values.onoff !== false && typeof values.dim === 'number' && !dimIgnored) to = values.dim;
+    if (values.onoff === undefined && values.dim === undefined && !this.getCapabilityValue('onoff')) to = 0;
+    const change = Math.abs(to - from) >= 0.01 ? Math.abs(to - from) : 1;
+    return Math.min(40, Math.max(1, Math.round(halfSeconds / change)));
+  }
+
+  private discoveryConfig(): TasmotaDiscoveryPayload | undefined {
+    return (this.homey.app as TasmotaMqttApp).discoveryManager.getDevice(this.getSetting('mac') as string)?.config;
+  }
+
+  /**
+   * Give the light capabilities a duration on their Flow cards when the light can fade (#136),
+   * for lights paired before; take it away if it no longer can (older firmware).
+   */
+  private async applyDurations(config: TasmotaDiscoveryPayload): Promise<void> {
+    for (const cap of DURATION_CAPABILITIES) {
+      if (!this.hasCapability(cap)) continue;
+      let options: Record<string, unknown> = {};
+      try {
+        options = this.getCapabilityOptions(cap) ?? {};
+      } catch {
+        // No options set yet: Homey throws "Invalid Capability"
+      }
+      if (Boolean(options.duration) === config.fadesOnRequest) continue;
+      const { duration: _duration, ...rest } = options;
+      await this.setCapabilityOptions(cap, config.fadesOnRequest ? { ...rest, duration: true } : rest);
+    }
+  }
+
+  /**
    * A PWM light paired before #86 on a device with relays has no relay_index,
    * so it sent Power (relay 1). Pick up the light's output from discovery.
    */
   protected async onDiscovery(config: TasmotaDiscoveryPayload): Promise<void> {
+    await this.applyDurations(config);
     const index = config.lightPowerIndex;
     if (this.relayIndex !== null || this.getSetting('lt_st') === 0 || index === null || index === 1) return;
     this.log(`Light is power output ${index}: sending Power${index}`);

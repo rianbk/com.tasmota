@@ -10,7 +10,7 @@ Control your Tasmota-flashed devices directly from Homey using MQTT. Devices are
 
 | Type | Homey Class | Capabilities |
 |------|------------|-------------|
-| **Light** | light | on/off, dimming, color temperature, RGB color |
+| **Light** | light | on/off, dimming, color temperature, RGB color; Flow cards can fade over a duration ("in 5 seconds", Tasmota 9.3.0 or later) |
 | **Switch/Relay** | socket | on/off; power, energy, voltage and current on devices with an energy monitor (per relay on multi-channel meters such as the Shelly 2.5); sensor readings on relay 1 when the device also has a sensor |
 | **Sensor** | sensor | temperature, humidity, pressure, light level, CO2, particulates (PM1, PM2.5, PM10), UV index, distance |
 | **Shutter/Blind** | blinds | position, direction, tilt when it's set up in Tasmota; follows `ShutterInvert`; one device per shutter when Tasmota runs several; sensor readings when the device also has a sensor |

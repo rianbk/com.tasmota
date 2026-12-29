@@ -82,6 +82,7 @@ export default class SimulatedTasmota {
   private readonly outputs: number;
   private power: boolean[];
   private fanSpeed = 0;
+  private speedOnce = 0;
   /** BatteryPercentage: 101 is not set (settings.ino), so STATE leaves it out */
   private batteryPercent = 101;
   private dimmer = 100;
@@ -378,6 +379,10 @@ export default class SimulatedTasmota {
         }
         return [this.result(this.lightState(false))];
       }
+      case 'speed2':
+        // A one-off fade for the next change, stored nowhere (CmndSpeed, index 2): no fade here
+        if (/^\d+$/.test(arg) && Number(arg) <= 40) this.speedOnce = Number(arg);
+        return [this.result({ Speed2: this.speedOnce })];
       case 'fade':
         if (!this.lightDevice) return [];
         if (/^(0|1|on|off)$/i.test(arg)) this.fade = /^(1|on)$/i.test(arg);

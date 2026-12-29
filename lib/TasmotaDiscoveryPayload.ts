@@ -98,6 +98,7 @@ export interface TasmotaConfigRaw {
   lt_st?: number; /* eslint-disable-line camelcase */ // Light subtype
   lk?: number; // Link RGB+CT
   if?: number; // iFan flag
+  ty?: number; // TuyaMCU (9.1+)
   so?: Record<string, number>; // SetOptions
   sho?: number[]; // Shutter options
   sht?: number[][]; // Shutter tilt config
@@ -186,9 +187,6 @@ export interface SensorsPayload {
 }
 
 /**
- * Parsed Tasmota discovery config with typed accessors.
- */
-/**
  * The shutter (from 1) a Tasmota Shutter device controls, from its settings: shutters paired
  * before #135 have no index. Here, not in the driver: a driver file's `module.exports` replaces
  * its named exports at run time.
@@ -198,6 +196,23 @@ export function shutterIndex(settings: Record<string, unknown>): number {
   return typeof index === 'number' && index >= 1 ? index : 1;
 }
 
+/** Light capabilities whose Homey Flow cards can carry a duration ("in 5 seconds", #136) */
+export const DURATION_CAPABILITIES = ['onoff', 'dim', 'light_temperature', 'light_hue', 'light_saturation'];
+
+/** Whether a firmware version such as `9.3.0` or `14.4.1(tasmota)` is at least `min` */
+export function firmwareAtLeast(sw: string | undefined, min: string): boolean {
+  const parts = (v: string) => (v.match(/^\d+(\.\d+)*/)?.[0] ?? '0').split('.').map(Number);
+  const a = parts(sw ?? '');
+  const b = parts(min);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+  }
+  return true;
+}
+
+/**
+ * Parsed Tasmota discovery config with typed accessors.
+ */
 export class TasmotaDiscoveryPayload {
   readonly raw: TasmotaConfigRaw;
 
@@ -243,6 +258,26 @@ export class TasmotaDiscoveryPayload {
 
   get isIfan(): boolean {
     return (this.raw.if ?? 0) > 0;
+  }
+
+  /**
+   * Whether the light can fade over a duration a Flow asks for (#136): a PWM light, not a TuyaMCU
+   * dimmer (`ty` 1, Tasmota fades those itself or not at all), with `Speed2`, a one-off fade that
+   * leaves the Fade and Speed settings alone (Tasmota 9.3.0, CHANGELOG 9.2.0.4).
+   */
+  get fadesOnRequest(): boolean {
+    return this.lightSubtype > 0 && this.raw.ty !== 1 && firmwareAtLeast(this.raw.sw, '9.3.0');
+  }
+
+  /** SetOption117: Speed is the time of every fade, not of a 0 to 100% one */
+  get fadeFixedDuration(): boolean {
+    return this.setOptions['117'] === 1;
+  }
+
+  /** `capabilitiesOptions` giving these capabilities a duration on their Flow cards, when the light can fade (#136) */
+  durationOptions(capabilities: string[]): Record<string, { duration: true }> {
+    if (!this.fadesOnRequest) return {};
+    return Object.fromEntries(capabilities.filter((c) => DURATION_CAPABILITIES.includes(c)).map((c) => [c, { duration: true }]));
   }
 
   /**

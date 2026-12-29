@@ -25,11 +25,14 @@ export default class TasmotaLightDriver extends TasmotaDriverBase {
     // The PWM light (or a single relay light) keeps the MAC as its id. With
     // relays before it, it is Power<n>, not Power (#86).
     const lightName = pwmIndex !== null && pwmIndex > 1 ? config.friendlyNames[pwmIndex - 1] : undefined;
+    const capabilities = config.getLightCapabilities();
+    const durations = config.durationOptions(capabilities);
     const light: TasmotaPairDevice = {
       // An iFan also pairs as a Fan device under the same name (#80)
       name: lightName || (config.isIfan ? `${config.displayName} Light` : config.displayName),
       data: { id: config.mac },
-      capabilities: config.getLightCapabilities(),
+      capabilities,
+      ...(Object.keys(durations).length > 0 ? { capabilitiesOptions: durations } : {}),
       settings: {
         ...config.getBaseSettings(),
         lt_st: config.lightSubtype,

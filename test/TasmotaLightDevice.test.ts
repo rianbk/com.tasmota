@@ -377,14 +377,16 @@ describe('TasmotaLightDevice SetOption30 relay lights (#81)', () => {
 describe('TasmotaLightDevice PWM light after relays (#86)', () => {
   async function pairedBefore86(fixtureName: string) {
     const fixture = loadFixture('16.1.0', fixtureName);
-    const config = fixture.messages[0].payload as { mac: string; t: string };
+    const config = fixture.messages[0].payload as { mac: string; t: string; hn: string };
     const dut = await createDeviceUnderTest(TasmotaLightDriver, TasmotaLightDevice, {
       capabilities: ['onoff', 'dim'],
       capabilityValues: { onoff: false, dim: 0.5 },
       settings: { mac: config.mac, t: config.t, lt_st: 1 },
     });
     dut.t.receiveFixture(fixture);
-    await vi.waitFor(() => expect(dut.device.getSetting('ip')).toMatch(/^192\.0\.2\./));
+    // The hostname is set once discovery is applied, after onDiscovery (the base settings already
+    // have an ip and model like the fixture's)
+    await vi.waitFor(() => expect(dut.device.getSetting('hn')).toBe(config.hn));
     return dut;
   }
 

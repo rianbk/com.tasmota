@@ -112,6 +112,7 @@ Light capabilities (`onoff`, `dim`, `light_temperature`, `light_hue`, `light_sat
 - `onoff` takes precedence over all other capabilities: on with `dim` 0 turns on and disregards the dim, then queries `Dimmer` so the slider shows the real level (#90)
 - `dim` to 0 turns off; `dim` from 0 turns on
 - Color/temperature changes while off do NOT turn the device on
+- A Flow card's duration (`duration` option on `DURATION_CAPABILITIES`, set at pairing and on discovery when `fadesOnRequest`) sends `Speed2 <n>`, Tasmota's one-off fade, before each command that changes the light, never `Fade`/`Speed`, which are stored device settings. `fadeSpeed()` scales it to the brightness change (Speed is half seconds for 0 to 100%) unless SetOption117 (#136)
 - Energy approximation is configured in `driver.compose.json` (9W on, 0.5W standby)
 
 ### Driver Settings
