@@ -29,7 +29,7 @@ Each item says whether it was **verified** (read in code on both sides, and in t
 
 Most valuable to Homey users, in order:
 
-1. **Unlinked RGBW and RGBCW lights (`lk` 0)** (Align, medium): Tasmota reports `Dimmer1` and `Dimmer2` instead of `Dimmer`, so our dim slider never updates and the white channel can't be switched on its own. The support matrix currently says **Yes** for this row.
+1. **Unlinked RGBW and RGBCW lights (`lk` 0)** (Align, medium): Tasmota reports `Dimmer1` and `Dimmer2` instead of `Dimmer`, so our dim slider never updates and the white channel can't be switched on its own. The support matrix now says **Partial** for this row.
 2. **Shutter correctness** (Align, four small fixes): honour `ShutterInvert` from `sho`, only add tilt when `sht` describes one, map tilt to the `sht` range, and read the position from `tele/SENSOR`.
 3. **Several shutters on one device** (Gap, medium): Home Assistant shows up to 16; we show shutter 1.
 4. **Light transitions from Flow cards** (Gap, medium): Homey's `duration` option maps onto Tasmota `Fade` and `Speed`, as Home Assistant's `transition` does.
@@ -160,7 +160,7 @@ Next in line: query `STATUS 10` when a device comes online (sensor readings, swi
 - **Tasmota**: unlinked lights report `POWER<n>`, `Dimmer1`, `POWER<n+1>`, `Dimmer2`, and no `Dimmer` (`tasmota/tasmota_xdrv_driver/xdrv_04_light.ino:1471-1476`). Unindexed `Dimmer` sets both (`xdrv_04_light.ino:3020-3042`).
 - **Effect**: the dim slider never follows the device, and the white output can't be switched or dimmed on its own. No fixture covers this case.
 - **Homey**: two Homey devices per Tasmota light work like the relay split.
-- **Verdict: Align (medium).** Pair an RGB light and a white (or CCT) light, each with its own power and dimmer index. Correct the support matrix row "linked or unlinked white (`lk`)" in the meantime. Firmware and our code verified; behaviour on a real device inferred.
+- **Verdict: Align (medium).** Pair an RGB light and a white (or CCT) light, each with its own power and dimmer index. The support matrix row "linked or unlinked white (`lk`)" says **Partial** until then. Firmware and our code verified; behaviour on a real device inferred.
 
 ### 5.3 Each PWM channel as its own light (`SetOption68`)
 
@@ -349,8 +349,8 @@ Next in line: query `STATUS 10` when a device comes online (sensor readings, swi
 
 - **Home Assistant**: a battery sensor from `BatteryPercentage` in `tele/STATE` and `STATUS 11` when `bat` is 1 (`hatasmota/status_sensor.py:94-111, 168-170`).
 - **Tasmota**: `BatteryPercentage` is in `STATE` when a battery level is set (`tasmota/tasmota_support/support_tasmota.ino:863-866`, `include/i18n.h:705`).
-- **Ours**: not supported; the support matrix says the level is "reported separately", but it's in `STATE`, which we already parse.
-- **Verdict: Gap (small).** `measure_battery` from `STATE`. Correct the support matrix note. Verified.
+- **Ours**: not supported, though it's in `STATE`, which we already parse.
+- **Verdict: Gap (small).** `measure_battery` from `STATE`. Verified.
 
 ## 11. Buttons and switch inputs
 
@@ -443,7 +443,7 @@ Next in line: query `STATUS 10` when a device comes online (sensor readings, swi
 
 ## Feature table
 
-For a possible "Home Assistant" column in `docs/support-matrix.md`. Names follow its rows.
+The source of the "Home Assistant" column in `docs/support-matrix.md`.
 
 | Tasmota feature | Home Assistant | Our app | Verdict |
 |---|---|---|---|
