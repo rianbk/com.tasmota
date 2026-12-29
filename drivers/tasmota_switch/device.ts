@@ -1,6 +1,8 @@
 import TasmotaDeviceBase from '../TasmotaDeviceBase.js';
 import type TasmotaMqttApp from '../../app.js';
-import { TasmotaDiscoveryPayload, type SensorsPayload } from '../../lib/TasmotaDiscoveryPayload.js';
+import {
+  TasmotaDiscoveryPayload, type SensorsPayload, EXPORT_CAPABILITY, EXPORT_TITLE,
+} from '../../lib/TasmotaDiscoveryPayload.js';
 
 type EnergyChoice = 'unset' | 'on' | 'off';
 
@@ -139,6 +141,28 @@ export default class TasmotaSwitchDevice extends TasmotaDeviceBase {
       this.log(`Energy monitor reports ${cap}, adding it`);
       await this.addCapability(cap);
     }
+    await this.applyExport();
+  }
+
+  /**
+   * A meter that also measures energy sent back (solar, a battery): Homey Energy counts
+   * meter_power as imported and EXPORT_CAPABILITY as exported only when the device names them
+   * (apps.developer.homey.app, Energy: meterPowerExportedCapability). Set here, not in the
+   * driver, since most relays have no such meter.
+   */
+  private async applyExport(): Promise<void> {
+    if (!this.hasCapability(EXPORT_CAPABILITY)) return;
+    let title: unknown;
+    try {
+      title = this.getCapabilityOptions(EXPORT_CAPABILITY).title;
+    } catch { /* no options yet (CLAUDE.md Rules) */ }
+    if (!title) await this.setCapabilityOptions(EXPORT_CAPABILITY, { title: EXPORT_TITLE });
+    const energy = this.getEnergy() ?? {};
+    if (energy.meterPowerExportedCapability !== EXPORT_CAPABILITY) {
+      await this.setEnergy({
+        ...energy, meterPowerImportedCapability: 'meter_power', meterPowerExportedCapability: EXPORT_CAPABILITY,
+      });
+    }
   }
 
   /**
@@ -206,6 +230,8 @@ export default class TasmotaSwitchDevice extends TasmotaDeviceBase {
     // 'unknown': no discovery yet, so it can't tell which; the next telemetry will
     update('measure_voltage', value('Voltage'));
     update('measure_current', value('Current'));
+    update('measure_frequency', value('Frequency'));
+    update(EXPORT_CAPABILITY, TasmotaDiscoveryPayload.exportedEnergy(energy, perRelay));
   }
 
   /**

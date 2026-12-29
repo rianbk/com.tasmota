@@ -61,9 +61,9 @@ Readings come from the sensors discovery message and `tele/<topic>/SENSOR`, nest
 | `VOC` (index) | SEN5x | `measure_tvoc_index` | **No** | Shown, no unit | Both are a unitless index. |
 | `NOx` (index) | SEN5x | | **Not planned** | Shown, no unit | Tasmota reports an index. Homey's `measure_nox` is µg/m³. |
 | `Formaldehyde` | SEN6x | `measure_ch2o` (µg/m³) | **No** | Shown, no unit | Unit to check in the driver before mapping. |
-| `Moisture` | Chirp, Mi Flora (BLE) | `measure_moisture` (%) | **No** | Yes | |
+| `Moisture` | Seesaw soil sensor, Mi Flora (BLE) | `measure_moisture` (%) | **Yes** | Yes | Not the Chirp soil sensor: its `Moisture` is a raw reading, not % (`xsns_48_chirp.ino`). |
 | `pH` | EZO pH, NeoPool | `measure_ph` | **No** | Shown, no unit | |
-| `Weight` | HX711 scales | `measure_weight` (g) | **No** | Yes | Tasmota reports kg, so it needs converting to g. |
+| `Weight` | HX711 scales | `measure_weight` (g) | **Yes** | Yes | Converted from kg. |
 | `Battery`, `BatteryPercentage` | BLE sensors | `measure_battery` (%) | **No** | Yes | |
 | Motion and presence (`PIR`, LD2410 radar) | LD2410, PIR inputs | `alarm_motion`, `alarm_presence` | **Partly** | Binary sensor for switch inputs | A PIR wired to a GPIO is a switch input and pairs as a Tasmota Input device, see below (#130). The LD2410 radar isn't supported. |
 | Dew point, absolute humidity, gas resistance, analog (`ANALOG`), counters (`COUNTER`) | | | **Not planned** | Shown as sensors | No Homey system capability, or the meaning depends on what's wired up. |
@@ -79,10 +79,11 @@ Energy readings come from the `ENERGY` object in `tele/<topic>/SENSOR` (`xdrv_03
 | `Power` | `measure_power` (W) | **Yes** | Yes, per index | Per relay on multi-channel meters such as the Shelly 2.5 (#103). |
 | `Total` | `meter_power` (kWh) | **Partial** | Yes, per index | On a multi-channel meter, per relay only with `SetOption129 1`. Otherwise a setting asks the user to choose (#106). |
 | `Voltage`, `Current` | `measure_voltage`, `measure_current` | **Partial** | Yes | Per channel. On a 3-phase meter with one relay, the per-phase values are left out (#103). |
-| `ExportActive` (energy sent to the grid) | `meter_power.exported` with the `meterPowerExportedCapability` energy setting | **No** | Yes | For solar inverters and batteries on a Tasmota meter. |
+| `ExportActive` (energy sent to the grid) | `meter_power.exported` ("Energy exported") with the `meterPowerImportedCapability` and `meterPowerExportedCapability` energy settings | **Partial** | Yes | For solar inverters and batteries on a Tasmota meter. Only on a device with one relay; a multi-phase meter's `ExportActiveTotal` is used. |
+| `Frequency` | `measure_frequency` (Hz) | **Yes** | Yes | |
 | Whole-house meters (Tasmota SML smart meter reader, current clamps) | `cumulative` energy setting | **No** | Shown as sensors | Would let Homey Energy treat the meter as the house total. |
 | `Today`, `Yesterday` | | **Not planned** | Yes | Homey Energy works these out from `meter_power`. |
-| `Factor`, `ApparentPower`, `ReactivePower`, `Frequency` | | **Not planned** | Yes | Homey has no system capability for power factor or apparent and reactive power. `measure_frequency` is generic, so frequency could be revisited. |
+| `Factor`, `ApparentPower`, `ReactivePower` | | **Not planned** | Yes | Homey has no system capability for power factor or apparent and reactive power. |
 
 ## Buttons and switch inputs
 

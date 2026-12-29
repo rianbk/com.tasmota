@@ -16,7 +16,12 @@ const POWER_CAPABILITIES = ['measure_power', 'meter_power'];
 const ENERGY_READINGS: ReadonlyArray<[key: string, capability: string]> = [
   ['Voltage', 'measure_voltage'],
   ['Current', 'measure_current'],
+  ['Frequency', 'measure_frequency'], // Hz, usually one value for all channels
 ];
+
+/** Energy sent back to the grid (solar, battery), shown beside meter_power for Homey Energy */
+export const EXPORT_CAPABILITY = 'meter_power.exported';
+export const EXPORT_TITLE = { en: 'Energy exported' };
 
 /**
  * Sensor readings with a Homey system capability (#104): Tasmota JSON key (tasmota/include/i18n.h),
@@ -36,7 +41,21 @@ export const SENSOR_READINGS: ReadonlyArray<{ key: string; capability: string; t
   {
     key: 'Distance', capability: 'measure_distance', title: 'Distance', factor: 0.01,
   }, // cm (SR04, VL53L0X) to m
+  { key: 'Moisture', capability: 'measure_moisture', title: 'Moisture' }, // % (soil sensors, Mi Flora)
+  {
+    key: 'Weight', capability: 'measure_weight', title: 'Weight', factor: 1000,
+  }, // kg (HX711 load cell) to g
 ];
+
+/**
+ * Readings a sensor reports in another unit than its key suggests: the Chirp soil sensor's
+ * Moisture is its raw capacitance reading, not % (xsns_48_chirp.ino), unlike seesaw and Mi.
+ */
+const RAW_READINGS: ReadonlyArray<{ sensor: RegExp; key: string }> = [
+  { sensor: /^CHIRP\d*$/, key: 'Moisture' },
+];
+
+const isRawReading = (name: string, key: string) => RAW_READINGS.some((r) => r.key === key && r.sensor.test(name));
 
 const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
@@ -559,9 +578,23 @@ export class TasmotaDiscoveryPayload {
   static energyReadingCapabilities(sensors: SensorsPayload | null | undefined, perRelay: boolean): string[] {
     const energy = TasmotaDiscoveryPayload.energy(sensors);
     if (!energy) return [];
-    return ENERGY_READINGS
+    const readings = ENERGY_READINGS
       .filter(([key]) => typeof energy[key] === 'number' || (perRelay && Array.isArray(energy[key])))
       .map(([, cap]) => cap);
+    if (TasmotaDiscoveryPayload.exportedEnergy(energy, perRelay) !== undefined) readings.push(EXPORT_CAPABILITY);
+    return readings;
+  }
+
+  /**
+   * Energy exported to the grid, in kWh, from a meter that measures both ways (only then does
+   * Tasmota report `ExportActive`, xdrv_03_energy.ino). A multi-phase meter adds
+   * `ExportActiveTotal`, the phases' sum. Left out on a device with several relays: its
+   * per-channel counting waits on SetOption129 (#106), and bidirectional meters there are rare.
+   */
+  static exportedEnergy(energy: Record<string, unknown> | undefined, perRelay: boolean): number | undefined {
+    if (!energy || perRelay) return undefined;
+    const total = energy['ExportActiveTotal'] ?? energy['ExportActive'];
+    return typeof total === 'number' ? total : undefined;
   }
 
   /** Energy reading capabilities a paired relay device should have but doesn't (paired before #103) */
@@ -682,7 +715,7 @@ export class TasmotaDiscoveryPayload {
     const names = TasmotaDiscoveryPayload.getSensorKeys(sensors ?? null);
     return SENSOR_READINGS.flatMap(({ key: field, capability, title }) => {
       const reporting = names
-        .filter((name) => field in (sensors!.sn[name] as Record<string, unknown>))
+        .filter((name) => field in (sensors!.sn[name] as Record<string, unknown>) && !isRawReading(name, field))
         .map((name) => ({ name, key: sensorKey(name, sensors!.sn[name] as Record<string, unknown>) }));
       const owner = reporting.find((s) => s.key === owners[capability]) ?? reporting[0];
       return reporting.map((s) => ({
@@ -747,7 +780,7 @@ export class TasmotaDiscoveryPayload {
       const sensor = data[name] as Record<string, unknown>;
       for (const { key, capability, factor } of SENSOR_READINGS) {
         const value = sensor[key];
-        if (typeof value !== 'number') continue;
+        if (typeof value !== 'number' || isRawReading(name, key)) continue;
         // Round away float noise from the unit conversion (123.4 cm -> 1.234 m)
         const converted = TasmotaDiscoveryPayload.toHomeyUnit(capability, factor ? Number((value * factor).toFixed(6)) : value, data);
         const id = sensorKey(name, sensor);

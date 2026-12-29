@@ -471,13 +471,13 @@ The source of the "Home Assistant" column in `docs/support-matrix.md`.
 | Shutter inversion (`sho`) | Yes | No | Done (#143) |
 | Shutter tilt | Only when configured, `sht` range | Always, 0-100 | Done (#143) |
 | Shutter position from `SENSOR` | Yes | No | Done (#143) |
-| Sensor readings | Every key | System capabilities only | Keep ours; Gap for battery, moisture, weight, wind |
+| Sensor readings | Every key | System capabilities only | Keep ours; battery, moisture and weight done (#146, #152); wind not mapped |
 | Several sensors with the same reading | By name (renumbering moves them) | By serial (#122) | Keep ours |
 | °F, mmHg, inHg | °F, mmHg | °F, mmHg, inHg | Keep ours |
 | ESP32 chip temperature | Shown | Left out (#115) | Keep ours |
 | Energy `Power`, `Total`, `Voltage`, `Current` | Per index, no relay mapping | Per relay, `SetOption129` (#103, #106) | Keep ours |
-| `ExportActive` | Yes | No | Gap (small) |
-| `Frequency` | Yes | No | Gap (small) |
+| `ExportActive` | Yes | No | Done (#152, one relay) |
+| `Frequency` | Yes | No | Done (#152) |
 | `Factor`, `ApparentPower`, `ReactivePower` | Yes | No | Not applicable |
 | Per-phase readings, one relay | Yes | Left out (#103) | Gap (small) |
 | Signal strength | Diagnostic, off by default | On every device | Keep ours |

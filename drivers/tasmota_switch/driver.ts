@@ -1,6 +1,8 @@
 import TasmotaDriverBase, { type TasmotaPairDevice } from '../TasmotaDriverBase.js';
 import type TasmotaMqttApp from '../../app.js';
-import { type TasmotaDiscoveryPayload, RELAY_RELAY } from '../../lib/TasmotaDiscoveryPayload.js';
+import {
+  type TasmotaDiscoveryPayload, RELAY_RELAY, EXPORT_CAPABILITY, EXPORT_TITLE,
+} from '../../lib/TasmotaDiscoveryPayload.js';
 
 export default class TasmotaSwitchDriver extends TasmotaDriverBase {
   protected filterDevice(config: TasmotaDiscoveryPayload): TasmotaPairDevice | TasmotaPairDevice[] | null {
@@ -23,12 +25,14 @@ export default class TasmotaSwitchDriver extends TasmotaDriverBase {
 
     for (const relayIndex of relayIndices) {
       const arrayIdx = relayIndex - 1;
+      const capabilities = config.getRelayCapabilities(sensors, readingsOutput === `Power${relayIndex}`);
       devices.push({
         name: isMulti
           ? config.friendlyNames[arrayIdx] || `${config.deviceName} CH${relayIndex}`
           : config.displayName,
         data: { id: isMulti ? `${config.mac}_relay${relayIndex}` : config.mac },
-        capabilities: config.getRelayCapabilities(sensors, readingsOutput === `Power${relayIndex}`),
+        capabilities,
+        ...(capabilities.includes(EXPORT_CAPABILITY) && { capabilitiesOptions: { [EXPORT_CAPABILITY]: { title: EXPORT_TITLE } } }),
         settings: {
           ...config.getBaseSettings(),
           relay_index: relayIndex,
