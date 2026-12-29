@@ -23,6 +23,12 @@ export class DiscoveryManager extends EventEmitter {
   private devices = new Map<string, DiscoveredDevice>();
   /** Online state by LWT topic, kept for devices whose discovery hasn't arrived yet */
   private lwtCache = new Map<string, boolean>();
+  /**
+   * Sensors discovery for a MAC whose config hasn't arrived: both are retained, and on start the
+   * broker can replay them in either order. Kept until the config comes (#139), as Home Assistant
+   * does (hatasmota/discovery.py).
+   */
+  private pendingSensors = new Map<string, SensorsPayload>();
   private mqttClient: MqttClient;
   private started = false;
 
@@ -77,6 +83,7 @@ export class DiscoveryManager extends EventEmitter {
         this.releaseLwt(lwtTopic);
         this.emit('device_removed', mac);
       }
+      this.pendingSensors.delete(mac);
       return;
     }
 
@@ -101,8 +108,11 @@ export class DiscoveryManager extends EventEmitter {
       this.emit('device_updated', mac, config);
     } else {
       const online = this.lwtCache.get(lwtTopic) ?? false;
-      this.devices.set(mac, { config, online });
+      const sensors = this.pendingSensors.get(mac);
+      this.pendingSensors.delete(mac);
+      this.devices.set(mac, { config, online, ...(sensors ? { sensors } : {}) });
       this.emit('device_discovered', mac, config);
+      if (sensors) this.emit('sensors_discovered', mac, sensors);
     }
   }
 
@@ -117,6 +127,8 @@ export class DiscoveryManager extends EventEmitter {
       if (device) {
         device.sensors = sensors;
         this.emit('sensors_discovered', mac, sensors);
+      } else {
+        this.pendingSensors.set(mac, sensors);
       }
     } catch {
       // Ignore invalid JSON

@@ -84,6 +84,18 @@ describe('a relay device with a sensor (THR320D)', () => {
   });
 });
 
+describe('sensors discovery before the config (#139)', () => {
+  it('pairing still offers the readings and keeps the power capabilities out', async () => {
+    const fx = loadFixture('16.1.0', 'thr320d');
+    const reversed = { ...fx, messages: [...fx.messages].sort((a, b) => Number(b.topic.endsWith('/sensors')) - Number(a.topic.endsWith('/sensors'))) };
+    expect(reversed.messages[0].topic).toMatch(/\/sensors$/);
+    const t = await createTestHomey();
+    t.receiveFixture(reversed);
+    const [relay1] = await (await t.driver(TasmotaSwitchDriver)).onPairListDevices();
+    expect(relay1.capabilities).toEqual(['onoff', ...READINGS, ...WIFI]);
+  });
+});
+
 describe('a shutter with a sensor (THR320D in shutter mode)', () => {
   it('shows the readings on the shutter', async () => {
     const t = await createTestHomey();

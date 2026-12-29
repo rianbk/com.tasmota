@@ -131,6 +131,26 @@ describe('DiscoveryManager', () => {
     expect(dm.getDevice('AABBCCDDEEFF')!.sensors).toBeDefined();
   });
 
+  it('keeps a sensors message that arrives before its config (#139)', () => {
+    const order: string[] = [];
+    dm.on('device_discovered', () => order.push('device_discovered'));
+    dm.on('sensors_discovered', (_mac, sensors) => order.push(`sensors_discovered ${JSON.stringify(sensors.sn)}`));
+
+    mqttClient.emit('message', 'tasmota/discovery/AABBCCDDEEFF/sensors', JSON.stringify({ sn: { Temperature: 22 }, ver: 1 }));
+    expect(dm.getDevice('AABBCCDDEEFF')).toBeUndefined();
+    mqttClient.emit('message', 'tasmota/discovery/AABBCCDDEEFF/config', makeConfigPayload());
+
+    expect(dm.getDevice('AABBCCDDEEFF')!.sensors?.sn).toEqual({ Temperature: 22 });
+    expect(order).toEqual(['device_discovered', 'sensors_discovered {"Temperature":22}']);
+  });
+
+  it('forgets a kept sensors message when discovery is removed (#139)', () => {
+    mqttClient.emit('message', 'tasmota/discovery/AABBCCDDEEFF/sensors', JSON.stringify({ sn: { Temperature: 22 }, ver: 1 }));
+    mqttClient.emit('message', 'tasmota/discovery/AABBCCDDEEFF/config', '');
+    mqttClient.emit('message', 'tasmota/discovery/AABBCCDDEEFF/config', makeConfigPayload());
+    expect(dm.getDevice('AABBCCDDEEFF')!.sensors).toBeUndefined();
+  });
+
   it('returns all discovered devices', () => {
     mqttClient.emit('message', 'tasmota/discovery/AABBCCDDEEFF/config', makeConfigPayload('AABBCCDDEEFF', 'light1'));
     mqttClient.emit('message', 'tasmota/discovery/112233445566/config', makeConfigPayload('112233445566', 'light2'));
