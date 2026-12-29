@@ -1,12 +1,6 @@
 import TasmotaDriverBase, { type TasmotaPairDevice } from '../TasmotaDriverBase.js';
 import type TasmotaMqttApp from '../../app.js';
-import type { TasmotaDiscoveryPayload } from '../../lib/TasmotaDiscoveryPayload.js';
-
-/** The shutter (from 1) a device with these settings controls: shutters paired before #135 have no index */
-export function shutterIndex(settings: Record<string, unknown>): number {
-  const index = settings.shutter_index;
-  return typeof index === 'number' && index >= 1 ? index : 1;
-}
+import { type TasmotaDiscoveryPayload, shutterIndex } from '../../lib/TasmotaDiscoveryPayload.js';
 
 export default class TasmotaShutterDriver extends TasmotaDriverBase {
   /** `shutter` for shutter 1, the output that shows the sensor readings (#115), `shutter<n>` for the others */

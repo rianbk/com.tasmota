@@ -1,7 +1,6 @@
 import TasmotaDeviceBase from '../TasmotaDeviceBase.js';
 import type TasmotaMqttApp from '../../app.js';
-import type { TasmotaDiscoveryPayload } from '../../lib/TasmotaDiscoveryPayload.js';
-import { shutterIndex } from './driver.js';
+import { type TasmotaDiscoveryPayload, shutterIndex } from '../../lib/TasmotaDiscoveryPayload.js';
 
 const TILT = 'windowcoverings_tilt_set';
 

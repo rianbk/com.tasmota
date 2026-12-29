@@ -188,6 +188,16 @@ export interface SensorsPayload {
 /**
  * Parsed Tasmota discovery config with typed accessors.
  */
+/**
+ * The shutter (from 1) a Tasmota Shutter device controls, from its settings: shutters paired
+ * before #135 have no index. Here, not in the driver: a driver file's `module.exports` replaces
+ * its named exports at run time.
+ */
+export function shutterIndex(settings: Record<string, unknown>): number {
+  const index = settings.shutter_index;
+  return typeof index === 'number' && index >= 1 ? index : 1;
+}
+
 export class TasmotaDiscoveryPayload {
   readonly raw: TasmotaConfigRaw;
 
