@@ -21,8 +21,8 @@ function coveredByGlobal(base: string): boolean {
 
 type MessageHandler = (topic: string, payload: string) => void;
 
-/** Identical state queries within this window go out once (#140) */
-export const QUERY_WINDOW_MS = 1000;
+/** State queries wait this long, and identical ones asked meanwhile go out once (#140) */
+export const QUERY_DELAY_MS = 500;
 
 export default class TasmotaMqttApp extends Homey.App {
   mqttClient!: MqttClient;
@@ -187,22 +187,26 @@ export default class TasmotaMqttApp extends Homey.App {
    */
   private messageHandlers = new Map<string, Set<MessageHandler>>();
 
-  /** When each state query (topic and payload) last went out (#140) */
-  private lastQueries = new Map<string, number>();
+  /** State queries (topic and payload) waiting to go out (#140) */
+  private pendingQueries = new Set<string>();
 
   /**
-   * Publish a state query, unless the same one went out in the last `QUERY_WINDOW_MS`. Every Homey
-   * device of a Tasmota device (each relay, a light, its inputs) asks on start and when it comes
-   * online, and they share one topic and see every reply, so one query is enough (#140).
-   * Home Assistant debounces its polls the same way (hatasmota/mqtt.py). Returns whether it went out.
+   * Publish a state query after `QUERY_DELAY_MS`, once however often it's asked meanwhile. Every
+   * Homey device of a Tasmota device (each relay, a light, its inputs) asks on start and when it
+   * comes online, and they share one topic and see every reply, so one query is enough (#140).
+   * A device asks only once it listens, so it gets the reply of the query it joined: sending the
+   * first at once and dropping the rest would leave a device that started listening just after the
+   * reply without state. Home Assistant debounces its polls the same way (hatasmota/mqtt.py).
+   * Returns whether this call scheduled it.
    */
   publishQuery(topic: string, payload: string): boolean {
     const key = `${topic}\n${payload}`;
-    const now = Date.now();
-    const last = this.lastQueries.get(key);
-    if (last !== undefined && now - last < QUERY_WINDOW_MS) return false;
-    this.lastQueries.set(key, now);
-    this.mqttClient.publish(topic, payload);
+    if (this.pendingQueries.has(key)) return false;
+    this.pendingQueries.add(key);
+    this.homey.setTimeout(() => {
+      this.pendingQueries.delete(key);
+      this.mqttClient.publish(topic, payload);
+    }, QUERY_DELAY_MS);
     return true;
   }
 

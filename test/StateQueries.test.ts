@@ -9,7 +9,7 @@ import {
 import { createTestHomey } from './helpers/homey.js';
 import { loadFixture } from './helpers/fixtures.js';
 import SimulatedTasmota from './helpers/simulated-tasmota.js';
-import { QUERY_WINDOW_MS } from '../app.js';
+import { QUERY_DELAY_MS } from '../app.js';
 import type TasmotaDriverBase from '../drivers/TasmotaDriverBase.js';
 import TasmotaSwitchDriver from '../drivers/tasmota_switch/driver.js';
 import TasmotaSwitchDevice from '../drivers/tasmota_switch/device.js';
@@ -42,26 +42,49 @@ async function pairAll(name: string, driverCls: new () => TasmotaDriverBase, dev
 }
 
 describe('one query per Tasmota device (#140)', () => {
-  it('both relays of a dual relay ask once when it comes online', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+  it('both relays of a dual relay ask once when it comes online, after a short wait', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { t, devices, sim } = await pairAll('dual-relay', TasmotaSwitchDriver, TasmotaSwitchDevice);
     expect(devices).toHaveLength(2);
-    vi.advanceTimersByTime(QUERY_WINDOW_MS);
+    vi.advanceTimersByTime(QUERY_DELAY_MS);
     t.clearPublished();
     t.receive(`tele/${sim.topic}/LWT`, 'Online');
+    expect(t.commands()).toEqual([]);
+    vi.advanceTimersByTime(QUERY_DELAY_MS);
     expect(t.commands()).toEqual(['STATE', 'STATUS 10', 'PowerOnState']);
   });
 
-  it('asks again once the window has passed', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    const { t, sim } = await pairAll('dual-relay', TasmotaSwitchDriver, TasmotaSwitchDevice);
-    vi.advanceTimersByTime(QUERY_WINDOW_MS);
-    t.receive(`tele/${sim.topic}/LWT`, 'Online');
+  it('a device that starts listening after another asked still gets the reply it asked for', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const fx = loadFixture('16.1.0', 'wall-inputs');
+    const t = await createTestHomey();
+    t.receiveFixture(fx);
+    const relays = await t.driver(TasmotaSwitchDriver);
+    const inputs = await t.driver(TasmotaInputDriver);
+    const [relay1] = await relays.onPairListDevices();
+    const [door] = await inputs.onPairListDevices();
     t.clearPublished();
-    t.receive(`tele/${sim.topic}/LWT`, 'Online'); // within the window: nothing
-    expect(t.commands()).toEqual([]);
-    vi.advanceTimersByTime(QUERY_WINDOW_MS);
+    await t.addDevice(relays, TasmotaSwitchDevice as never, relay1);
+    vi.advanceTimersByTime(QUERY_DELAY_MS / 2);
+    const input = await t.addDevice(inputs, TasmotaInputDevice as never, door); // joins the pending query
+    expect(input.getAvailable()).toBe(false);
+    vi.advanceTimersByTime(QUERY_DELAY_MS / 2);
+    expect(t.commands()).toEqual(['STATE', 'STATUS 10']);
+    const sim = new SimulatedTasmota(fx);
+    for (const m of [...sim.command('STATE', ''), ...sim.command('STATUS', '10')]) t.receive(m.topic, m.payload);
+    expect(input.getAvailable()).toBe(true);
+    expect(input.getCapabilityValue('alarm_contact')).toBe(false);
+  });
+
+  it('asks again after the query went out', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { t, sim } = await pairAll('dual-relay', TasmotaSwitchDriver, TasmotaSwitchDevice);
+    vi.advanceTimersByTime(QUERY_DELAY_MS);
     t.receive(`tele/${sim.topic}/LWT`, 'Online');
+    vi.advanceTimersByTime(QUERY_DELAY_MS);
+    t.clearPublished();
+    t.receive(`tele/${sim.topic}/LWT`, 'Online');
+    vi.advanceTimersByTime(QUERY_DELAY_MS);
     expect(t.commands()).toEqual(['STATE', 'STATUS 10', 'PowerOnState']);
   });
 
@@ -107,6 +130,7 @@ describe('STATUS 10 (#138)', () => {
   });
 
   it('every device asks for it on start', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const fx = loadFixture('16.1.0', 'sensor-bme280');
     const t = await createTestHomey();
     t.receiveFixture(fx);
@@ -114,6 +138,7 @@ describe('STATUS 10 (#138)', () => {
     const [candidate] = await driver.onPairListDevices();
     t.clearPublished();
     await t.addDevice(driver, TasmotaSensorDevice as never, candidate);
+    vi.advanceTimersByTime(QUERY_DELAY_MS);
     expect(t.commands()).toEqual(expect.arrayContaining(['STATE', 'STATUS 10']));
   });
 });

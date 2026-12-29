@@ -7,6 +7,7 @@ import TasmotaSwitchDriver from '../drivers/tasmota_switch/driver.js';
 import TasmotaSwitchDevice from '../drivers/tasmota_switch/device.js';
 import { BASE_DEVICE_SETTINGS, createDeviceUnderTest, createTestHomey } from './helpers/homey.js';
 import { loadFixture } from './helpers/fixtures.js';
+import { QUERY_DELAY_MS } from '../app.js';
 
 /**
  * Tests for TasmotaSwitchDevice logic.
@@ -362,8 +363,11 @@ describe('TasmotaSwitchDevice energy per relay (#106)', () => {
   });
 
   it('asks for SetOption129 when a multi-channel meter comes online', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { t } = await pairDual();
     t.receive('tele/tasmota_A1B2CE/LWT', 'Online');
+    vi.advanceTimersByTime(QUERY_DELAY_MS); // a state query (#140)
+    vi.useRealTimers();
     expect(t.commands()).toContain('SetOption129');
   });
 
