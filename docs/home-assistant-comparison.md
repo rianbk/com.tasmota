@@ -27,6 +27,8 @@ Each item says whether it was **verified** (read in code on both sides, and in t
 | Keep ours | 34 |
 | Not applicable | 8 |
 
+**Status, 30/12/2026:** the five items below and both "next in line" items are done: #142 (state texts), #143 (shutter fixes), #144 (`STATUS 10` and one query per device), #145 (sensors before config), #146 (battery level), #147 (several shutters), #148 (transitions, with Tasmota's one-off `Speed2` instead of `Fade`/`Speed`), #149 (unlinked lights). Rows marked **Done** keep this app's column as it was when compared. Still open: the `SetOption17` and `SetOption13` alignments, and the gaps below that aren't marked Done.
+
 Most valuable to Homey users, in order:
 
 1. **Unlinked RGBW and RGBCW lights (`lk` 0)** (Align, medium): Tasmota reports `Dimmer1` and `Dimmer2` instead of `Dimmer`, so our dim slider never updates and the white channel can't be switched on its own. The support matrix now says **Partial** for this row.
@@ -58,7 +60,7 @@ Next in line: query `STATUS 10` when a device comes online (sensor readings, swi
 
 - **Home Assistant**: stores the sensors message by MAC whether or not the config has arrived, and builds the sensor entities when the config comes (`hatasmota/discovery.py:244-251, 252-267`).
 - **Ours**: drops a sensors message for a MAC not yet in the cache (`lib/DiscoveryManager.ts:116-120`). Both are retained on `tasmota/discovery/#`, so their order on app start is up to the broker. If sensors come first, the app doesn't know about the energy monitor or the sensors until Tasmota republishes discovery (restart, or a setting change): pairing keeps the power capabilities "to be safe" and offers no readings (`lib/TasmotaDiscoveryPayload.ts:464-474`).
-- **Verdict: Align (small).** Cache the sensors message by MAC and attach it when the config arrives. Code verified; that brokers deliver the two in either order is inferred, not tested.
+- **Verdict: Align (small).** Cache the sensors message by MAC and attach it when the config arrives. Code verified; that brokers deliver the two in either order is inferred, not tested. **Done in #145.**
 
 ### 1.4 Discovery that changes after pairing
 
@@ -117,13 +119,13 @@ Next in line: query `STATUS 10` when a device comes online (sensor readings, swi
 - **Ours**: `STATE` on init and on Online, `PowerOnState`, and `SetOption129` on multi-channel meters (`drivers/TasmotaDeviceBase.ts:174-177, 192-196`, `drivers/tasmota_switch/device.ts:94-96`). No `STATUS 10`.
 - **Tasmota**: `STATE` carries power, light and fan state and Wi-Fi (`tasmota/tasmota_support/support_tasmota.ino:857-920`), but no sensors, switch input states or shutter positions.
 - **Effect**: after an app restart, pairing or a device reboot, readings, switch input states (the "is on" condition, Tasmota Input devices) and shutter positions wait for the next TelePeriod (300 s by default) or a change. Homey keeps the last capability values across restarts, so tiles show stale values rather than blank ones.
-- **Verdict: Gap (small).** Send `STATUS 10` on Online for devices with readings, inputs or a shutter, and parse `stat/<topic>/STATUS10` `StatusSNS` like `SENSOR`. Verified.
+- **Verdict: Gap (small).** Send `STATUS 10` on Online for devices with readings, inputs or a shutter, and parse `stat/<topic>/STATUS10` `StatusSNS` like `SENSOR`. Verified. **Done in #144.**
 
 ### 3.2 Duplicate queries from sibling devices
 
 - **Home Assistant**: polls are debounced per topic and payload for 1 s (`hatasmota/mqtt.py:13, 89-108`), so all entities of a device send one `STATE`.
 - **Ours**: each Homey device sends its own `STATE` and `PowerOnState` on init and Online (`drivers/TasmotaDeviceBase.ts:49, 194-195`). A 4-channel relay with two Tasmota Input devices sends six of each.
-- **Verdict: Align (small).** Debounce state queries per command topic in the app. Verified.
+- **Verdict: Align (small).** Debounce state queries per command topic in the app. Verified. **Done in #144.**
 
 ## 4. Relays
 
@@ -132,7 +134,7 @@ Next in line: query `STATUS 10` when a device comes online (sensor readings, swi
 - **Home Assistant**: compares `POWER<n>` with the discovery's `state[0]` and `state[1]`, and sends them as the command payload (`hatasmota/relay.py:65-66, 90-94, 120-127`).
 - **Ours**: compares with the literal `'ON'` (`drivers/tasmota_switch/device.ts:178-182`, `drivers/tasmota_light/device.ts:132-137`); input decoding already uses the state texts (`lib/TasmotaDiscoveryPayload.ts:265-269`).
 - **Tasmota**: `POWER` is reported with `GetStateText()`, the user's `StateText1`/`StateText2` (`tasmota/tasmota_support/support_tasmota.ino:157-163, 891-892`).
-- **Verdict: Align (small).** Use `stateTexts` for `POWER` (and light `Fade`, which uses the same texts). Commands can stay `ON`/`OFF`. Verified.
+- **Verdict: Align (small).** Use `stateTexts` for `POWER` (and light `Fade`, which uses the same texts). Commands can stay `ON`/`OFF`. Verified. **Done in #142.**
 
 ### 4.2 Command form
 
@@ -160,7 +162,7 @@ Next in line: query `STATUS 10` when a device comes online (sensor readings, swi
 - **Tasmota**: unlinked lights report `POWER<n>`, `Dimmer1`, `POWER<n+1>`, `Dimmer2`, and no `Dimmer` (`tasmota/tasmota_xdrv_driver/xdrv_04_light.ino:1471-1476`). Unindexed `Dimmer` sets both (`xdrv_04_light.ino:3020-3042`).
 - **Effect**: the dim slider never follows the device, and the white output can't be switched or dimmed on its own. No fixture covers this case.
 - **Homey**: two Homey devices per Tasmota light work like the relay split.
-- **Verdict: Align (medium).** Pair an RGB light and a white (or CCT) light, each with its own power and dimmer index. The support matrix row "linked or unlinked white (`lk`)" says **Partial** until then. Firmware and our code verified; behaviour on a real device inferred.
+- **Verdict: Align (medium).** Pair an RGB light and a white (or CCT) light, each with its own power and dimmer index. The support matrix row "linked or unlinked white (`lk`)" says **Partial** until then. Firmware and our code verified; behaviour on a real device inferred. **Done in #149.**
 
 ### 5.3 Each PWM channel as its own light (`SetOption68`)
 
@@ -189,7 +191,7 @@ Next in line: query `STATUS 10` when a device comes online (sensor readings, swi
 - **Home Assistant**: a per-call `transition` sends `Fade 1` and a `Speed` scaled to the largest channel change, or `transition × 2` with `SetOption117` (`hatasmota/light.py:343-356, 405-465`; tests `test_transition`, `test_transition_fixed`).
 - **Ours**: `Fade` and `Speed` are device settings (`drivers/tasmota_light/device.ts:113-121, 180-190`).
 - **Homey**: the `duration` capability option adds a duration to the Flow action and passes it to the listener (`apps.developer.homey.app/the-basics/devices/capabilities`, "Duration").
-- **Verdict: Gap (medium).** `duration` on `dim`, `onoff` and `light_temperature`, mapped to `Fade`/`Speed` per command. Verified (both sides); the Homey listener plumbing with `registerMultipleCapabilityListener` is not checked.
+- **Verdict: Gap (medium).** `duration` on `dim`, `onoff` and `light_temperature`, mapped to `Fade`/`Speed` per command. Verified (both sides); the Homey listener plumbing with `registerMultipleCapabilityListener` is not checked. **Done in #148.**
 
 ### 5.7 Commands in one message
 
@@ -232,7 +234,7 @@ Next in line: query `STATUS 10` when a device comes online (sensor readings, swi
 
 - **Home Assistant**: up to 16 shutters, one per pair of `rl` 3, commands `ShutterPosition<n>` and so on, state from `Shutter<n>` (`hatasmota/discovery.py:355-395`, `hatasmota/shutter.py:112, 175-211`).
 - **Ours**: one shutter device reading `Shutter1` and sending unindexed commands (`drivers/tasmota_shutter/device.ts:11-33`).
-- **Verdict: Gap (medium).** Support matrix already lists it as Partial. Verified.
+- **Verdict: Gap (medium).** Support matrix already lists it as Partial. Verified. **Done in #147.**
 
 ### 7.2 Inverted shutters (`ShutterInvert`, `sho` bit 1)
 
@@ -240,21 +242,21 @@ Next in line: query `STATUS 10` when a device comes online (sensor readings, swi
 - **Ours**: ignores `sho`.
 - **Tasmota**: with `ShutterInvert 1`, positions over MQTT are 100 for closed (`xdrv_27_shutter.ino:496, 1330-1333, 1989`; `docs/Blinds-and-Shutters.md`).
 - **Effect**: Homey shows open when the shutter is closed, and `windowcoverings_set` moves it the wrong way.
-- **Verdict: Align (small).** Verified.
+- **Verdict: Align (small).** Verified. **Done in #143.**
 
 ### 7.3 When to add tilt
 
 - **Home Assistant**: tilt only when the shutter's `sht` has a duration and min differs from max (`hatasmota/shutter.py:213-216`, `ha/cover.py:76-82`).
 - **Ours**: `windowcoverings_tilt_set` whenever `sht` is non-empty (`lib/TasmotaDiscoveryPayload.ts:535-543`).
 - **Tasmota**: `sht` has an entry for every shutter, `[0,0,0]` without tilt (`xdrv_12_discovery.ino:224-233`). Our shutter fixtures have `[[0,0,0]]` and the pairing snapshot still has tilt.
-- **Verdict: Align (small).** Verified.
+- **Verdict: Align (small).** Verified. **Done in #143.**
 
 ### 7.4 Tilt range
 
 - **Home Assistant**: maps 0-100 % to the `sht` min..max (often -90..90) both ways (`hatasmota/shutter.py:129-136, 236-249`).
 - **Ours**: sends and reads 0-100 directly (`drivers/tasmota_shutter/device.ts:22-25, 48-50`).
 - **Tasmota**: `ShutterTilt` is clamped to the configured min..max (`xdrv_27_shutter.ino:1826-1831`).
-- **Verdict: Align (small).** Homey's `windowcoverings_tilt_set` is 0-1 (homey-lib). Verified.
+- **Verdict: Align (small).** Homey's `windowcoverings_tilt_set` is 0-1 (homey-lib). Verified. **Done in #143.**
 
 ### 7.5 Where the position comes from
 
@@ -262,7 +264,7 @@ Next in line: query `STATUS 10` when a device comes online (sensor readings, swi
 - **Ours**: `Shutter1` only from `STATE` and `RESULT` (`drivers/tasmota_shutter/device.ts:29-34`); the shutter device doesn't read `SENSOR`.
 - **Tasmota**: position is in `RESULT` while moving and in `SENSOR` telemetry (`xdrv_27_shutter.ino:496-500, 1982-1989`), not in `STATE`.
 - **Effect**: after an app restart the position is only correct once the shutter moves.
-- **Verdict: Align (small).** Read `Shutter<n>` from `SENSOR` too; with 3.1, poll `STATUS 10`. Verified.
+- **Verdict: Align (small).** Read `Shutter<n>` from `SENSOR` too; with 3.1, poll `STATUS 10`. Verified. **Done in #143 and #144.**
 
 ## 8. Sensors
 
@@ -350,7 +352,7 @@ Next in line: query `STATUS 10` when a device comes online (sensor readings, swi
 - **Home Assistant**: a battery sensor from `BatteryPercentage` in `tele/STATE` and `STATUS 11` when `bat` is 1 (`hatasmota/status_sensor.py:94-111, 168-170`).
 - **Tasmota**: `BatteryPercentage` is in `STATE` when a battery level is set (`tasmota/tasmota_support/support_tasmota.ino:863-866`, `include/i18n.h:705`).
 - **Ours**: not supported, though it's in `STATE`, which we already parse.
-- **Verdict: Gap (small).** `measure_battery` from `STATE`. Verified.
+- **Verdict: Gap (small).** `measure_battery` from `STATE`. Verified. **Done in #146.**
 
 ## 11. Buttons and switch inputs
 
@@ -450,25 +452,25 @@ The source of the "Home Assistant" column in `docs/support-matrix.md`.
 | Native discovery (`SetOption19 0`) | Yes, strict schema | Yes, lenient (8.5.1 pairs) | Keep ours |
 | Discovery changes after pairing | Updates, adds and removes entities | Settings synced, warning (#112) | Keep ours |
 | Discovery removed (empty config) | Removes device | Ignored for paired devices | Gap (small) |
-| Sensors discovery before config | Kept | Dropped until republished | Align (small) |
+| Sensors discovery before config | Kept | Dropped until republished | Done (#145) |
 | Duplicate topic | Repair issue | Not detected | Gap (small) |
 | LWT online and offline | Yes | Yes, plus 15 s broker grace | Keep ours |
-| State query on connect | `STATE`, `STATUS 10`, debounced | `STATE` per Homey device | Align (debounce), Gap (`STATUS 10`) |
-| Relay (`rl` 1) | Yes, state texts | Yes, literal `ON` | Align (small) |
+| State query on connect | `STATE`, `STATUS 10`, debounced | `STATE` per Homey device | Done (#144) |
+| Relay (`rl` 1) | Yes, state texts | Yes, literal `ON` | Done (#142) |
 | Relay shown as a light (`SetOption30`) | Yes | Yes | Keep ours |
 | PWM light, dimmer, CT, RGB | Yes | Yes | Keep ours |
-| Linked or unlinked white (`lk`) | Yes, unlinked split in two | Linked only; unlinked dim doesn't update | Align (medium) |
+| Linked or unlinked white (`lk`) | Yes, unlinked split in two | Linked only; unlinked dim doesn't update | Done (#149) |
 | `SetOption68` (channel per light) | Yes | No | Gap (medium) |
 | `SetOption17` decimal colour | Yes | `light_mode` wrong | Align (small) |
 | RGBW white channel | Yes (`White`) | No | Gap (small) |
-| Transitions | Per command (`Fade`, `Speed`) | Device settings only | Gap (medium) |
+| Transitions | Per command (`Fade`, `Speed`) | Device settings only | Done (#148) |
 | TuyaMCU dimmers (`ty`) | `Dimmer3`, no transitions | Not read | Gap (small) |
 | Light schemes and effects | Yes | No | Not applicable |
 | Sonoff iFan | Yes | Yes | Keep ours |
-| Shutter, several per device | Up to 16 | Shutter 1 | Gap (medium) |
-| Shutter inversion (`sho`) | Yes | No | Align (small) |
-| Shutter tilt | Only when configured, `sht` range | Always, 0-100 | Align (small) |
-| Shutter position from `SENSOR` | Yes | No | Align (small) |
+| Shutter, several per device | Up to 16 | Shutter 1 | Done (#147) |
+| Shutter inversion (`sho`) | Yes | No | Done (#143) |
+| Shutter tilt | Only when configured, `sht` range | Always, 0-100 | Done (#143) |
+| Shutter position from `SENSOR` | Yes | No | Done (#143) |
 | Sensor readings | Every key | System capabilities only | Keep ours; Gap for battery, moisture, weight, wind |
 | Several sensors with the same reading | By name (renumbering moves them) | By serial (#122) | Keep ours |
 | °F, mmHg, inHg | °F, mmHg | °F, mmHg, inHg | Keep ours |
@@ -481,7 +483,7 @@ The source of the "Home Assistant" column in `docs/support-matrix.md`.
 | Signal strength | Diagnostic, off by default | On every device | Keep ours |
 | Firmware version, IP | Diagnostic sensors | Device settings | Keep ours |
 | Restart reason, uptime, counters | Diagnostic sensors | No | Not applicable |
-| Battery level (`bat`) | Yes, from `STATE` | No | Gap (small) |
+| Battery level (`bat`) | Yes, from `STATE` | No | Done (#146) |
 | Buttons (`SetOption73`) | Triggers, honours `SetOption13` | Flow trigger, all presses | Align (small, `SetOption13`) |
 | Switch inputs (`SetOption114`) | Binary sensor, modes 1-6, 9, 10, 13-16 | Tasmota Input device, modes 1, 2, 9, 10, 13-16 (#130) | Keep ours |
 | `SetOption4` | Ignored | Buttons and switches only | Keep ours |
