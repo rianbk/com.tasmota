@@ -76,7 +76,7 @@ Next in line: query `STATUS 10` when a device comes online (sensor readings, swi
 - **Ours**: removes the MAC from the pairing cache and logs it (`lib/DiscoveryManager.ts:70-80`, `app.ts:137-139`); paired devices carry on.
 - **Tasmota**: publishes an empty retained config when discovery is turned off (`tasmota/tasmota_xdrv_driver/xdrv_12_discovery.ino:239-258`).
 - **Homey**: can't delete the device (see 1.4).
-- **Verdict: Gap (small, low value).** A device warning ("Tasmota stopped announcing this device") would explain why later discovery changes no longer apply. The device itself keeps working over its topics. Verified.
+- **Verdict: Gap (small, low value).** A device warning ("Tasmota stopped announcing this device") would explain why later discovery changes no longer apply. The device itself keeps working over its topics. Verified. **Done in #155.**
 
 ### 1.6 User deletes a device
 
@@ -89,7 +89,7 @@ Next in line: query `STATUS 10` when a device comes online (sensor readings, swi
 - **Home Assistant**: if the command topic equals the stat topic (FullTopic without `%prefix%`), it raises a repair issue and adds no entities (`ha/discovery.py:200-226`). If two devices share a command topic, it raises a repair issue and adds neither (`ha/discovery.py:64-116, 257-266`; test `test_same_topic`, `test_topic_no_prefix`).
 - **Ours**: builds topics as the firmware does, adding `/%prefix%` to command topics when the FullTopic has none (`lib/TopicBuilder.ts:54-56`, matching `tasmota/tasmota_support/support_tasmota.ino:119-122`), so such devices work. No duplicate-topic check: two devices on the same Topic share a base topic in `app.ts` routing (`app.ts:211-219`) and each sees the other's state.
 - **Verdict, missing prefix: Keep ours.** The firmware handles it, so refusing the device is unnecessary. Verified.
-- **Verdict, duplicate topic: Gap (small).** A device warning naming the other device would save a confusing support thread. Verified (routing); the effect on state is inferred.
+- **Verdict, duplicate topic: Gap (small).** A device warning naming the other device would save a confusing support thread. Verified (routing); the effect on state is inferred. **Done in #155.**
 
 ## 2. Availability and online state
 
@@ -451,9 +451,9 @@ The source of the "Home Assistant" column in `docs/support-matrix.md`.
 |---|---|---|---|
 | Native discovery (`SetOption19 0`) | Yes, strict schema | Yes, lenient (8.5.1 pairs) | Keep ours |
 | Discovery changes after pairing | Updates, adds and removes entities | Settings synced, warning (#112) | Keep ours |
-| Discovery removed (empty config) | Removes device | Ignored for paired devices | Gap (small) |
+| Discovery removed (empty config) | Removes device | Ignored for paired devices | Done (#155, a warning) |
 | Sensors discovery before config | Kept | Dropped until republished | Done (#145) |
-| Duplicate topic | Repair issue | Not detected | Gap (small) |
+| Duplicate topic | Repair issue | Not detected | Done (#155) |
 | LWT online and offline | Yes | Yes, plus 15 s broker grace | Keep ours |
 | State query on connect | `STATE`, `STATUS 10`, debounced | `STATE` per Homey device | Done (#144) |
 | Relay (`rl` 1) | Yes, state texts | Yes, literal `ON` | Done (#142) |

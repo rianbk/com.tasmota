@@ -9,6 +9,11 @@ import {
   buildTopic, buildBaseTopic, type TopicParts, PREFIX_CMND, PREFIX_STAT, PREFIX_TELE,
 } from '../lib/TopicBuilder.js';
 
+/** Store key: Tasmota's own discovery was turned off for this device */
+const DISCOVERY_OFF = 'discovery_off';
+const DISCOVERY_OFF_WARNING = 'Tasmota discovery is off on this device (SetOption19 1), so changes made in Tasmota no longer reach Homey. '
+  + 'It still works. To turn it back on, run SetOption19 0 in its console.';
+
 /**
  * Base class for all Tasmota devices.
  * Handles MQTT message registration, LWT availability, and command sending.
@@ -24,6 +29,12 @@ export default class TasmotaDeviceBase extends Homey.Device {
   private boundOnReadingsDiscovered?: (mac: string, sensors: SensorsPayload) => void;
   /** Set when discovery no longer describes this kind of device (#112) */
   private typeWarning: string | null = null;
+  /** Tasmota's own discovery turned off (SetOption19 1): an empty retained config, kept in the store */
+  private discoveryWarning: string | null = null;
+  /** Another Tasmota device on the same Topic */
+  private topicWarning: string | null = null;
+  private boundOnAnyDiscovery?: () => void;
+  private boundOnRemoved?: (mac: string) => void;
   private shownWarning?: string | null;
 
   async onInit(): Promise<void> {
@@ -63,6 +74,16 @@ export default class TasmotaDeviceBase extends Homey.Device {
       if (mac === settings.mac) this.addMissingReadings().catch(this.error);
     };
     app.discoveryManager.on('sensors_discovered', this.boundOnReadingsDiscovered);
+    // Discovery turned off, and other devices on the same Topic (any device's discovery can change that)
+    if (this.getStoreValue(DISCOVERY_OFF) === true) this.discoveryWarning = DISCOVERY_OFF_WARNING;
+    this.boundOnRemoved = (mac) => {
+      if (mac === settings.mac) this.onDiscoveryRemoved().catch(this.error);
+    };
+    this.boundOnAnyDiscovery = () => this.checkTopic();
+    app.discoveryManager.on('device_removed', this.boundOnRemoved);
+    for (const event of ['device_discovered', 'device_updated', 'device_removed']) app.discoveryManager.on(event, this.boundOnAnyDiscovery);
+    this.checkTopic();
+    this.refreshWarning();
     const known = app.discoveryManager.getDevice(settings.mac)?.config;
     if (known) await this.applyDiscovery(known).catch(this.error);
   }
@@ -122,6 +143,12 @@ export default class TasmotaDeviceBase extends Homey.Device {
     this.deepSleep = config.deepSleep;
     if (this.deepSleep && !this.getAvailable()) await this.setAvailable();
     await this.onDiscovery(config);
+    if (this.discoveryWarning) {
+      this.log('Tasmota announces this device again');
+      this.discoveryWarning = null;
+      await this.unsetStoreValue(DISCOVERY_OFF);
+      this.refreshWarning();
+    }
     this.checkType(config);
     await this.addMissingReadings();
     await this.addBattery(config);
@@ -158,6 +185,36 @@ export default class TasmotaDeviceBase extends Homey.Device {
     this.refreshWarning();
   }
 
+  /**
+   * Tasmota published an empty discovery config: its own discovery is off (SetOption19 1, or
+   * Discover 0, xdrv_12_discovery.ino). The device keeps working over its topics, but changes
+   * in Tasmota no longer reach Homey. The empty message clears the retained one, so nothing
+   * arrives on the next app start: the store keeps the warning until discovery comes back.
+   */
+  private async onDiscoveryRemoved(): Promise<void> {
+    if (this.discoveryWarning) return;
+    this.log('Tasmota stopped announcing this device (discovery off)');
+    this.discoveryWarning = DISCOVERY_OFF_WARNING;
+    await this.setStoreValue(DISCOVERY_OFF, true);
+    this.refreshWarning();
+  }
+
+  /** Warn when another Tasmota device uses the same Topic, naming it */
+  private checkTopic(): void {
+    const app = this.homey.app as TasmotaMqttApp;
+    const mac = this.getSetting('mac') as string;
+    const others = app.discoveryManager.sharingTopic(mac);
+    const names = others.map((d) => `${d.config.displayName} (${d.config.mac})`).join(', ');
+    const topic = app.discoveryManager.getDevice(mac)?.config.topicParts.t;
+    const warning = others.length === 0 ? null
+      : `${names} uses the same MQTT topic as this device (${topic}), so both act on Homey's commands and their states mix. `
+        + 'Give one a different Topic in Tasmota.';
+    if (warning === this.topicWarning) return;
+    this.log(warning ? 'Another Tasmota device has the same topic' : 'No other Tasmota device has this topic now');
+    this.topicWarning = warning;
+    this.refreshWarning();
+  }
+
   /** A warning of the subclass's own, shown when discovery matches (#106) */
   // eslint-disable-next-line class-methods-use-this
   protected deviceWarning(): string | null {
@@ -166,7 +223,7 @@ export default class TasmotaDeviceBase extends Homey.Device {
 
   /** Show the one warning a Homey device has: a type mismatch first, then the subclass's */
   protected refreshWarning(): void {
-    const warning = this.typeWarning ?? this.deviceWarning();
+    const warning = this.typeWarning ?? this.topicWarning ?? this.discoveryWarning ?? this.deviceWarning();
     if (warning === this.shownWarning) return;
     this.shownWarning = warning;
     (warning ? this.setWarning(warning) : this.unsetWarning()).catch(this.error);
@@ -499,6 +556,12 @@ export default class TasmotaDeviceBase extends Homey.Device {
       app.discoveryManager.off('sensors_discovered', this.boundOnReadingsDiscovered);
       this.boundOnReadingsDiscovered = undefined;
     }
+    if (this.boundOnRemoved) app.discoveryManager.off('device_removed', this.boundOnRemoved);
+    if (this.boundOnAnyDiscovery) {
+      for (const event of ['device_discovered', 'device_updated', 'device_removed']) app.discoveryManager.off(event, this.boundOnAnyDiscovery);
+    }
+    this.boundOnRemoved = undefined;
+    this.boundOnAnyDiscovery = undefined;
   }
 
   async onUninit(): Promise<void> {

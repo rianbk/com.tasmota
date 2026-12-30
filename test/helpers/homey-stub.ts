@@ -193,6 +193,10 @@ class Device extends SimpleClass {
     this.store[key] = value;
   }
 
+  async unsetStoreValue(key: string): Promise<void> {
+    delete this.store[key];
+  }
+
   capabilitiesOptions: Record<string, Record<string, unknown>> = {};
 
   /** Throws for a capability with no options set, such as one just added, as Homey does */

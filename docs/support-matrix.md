@@ -105,4 +105,6 @@ Energy readings come from the `ENERGY` object in `tele/<topic>/SENSOR` (`xdrv_03
 | MQTT over TLS | | **Yes** | Its MQTT integration | |
 | Signal strength | `measure_signal_strength` and Wi-Fi % | **Yes** | Diagnostic, off by default | |
 | Discovery changes after pairing (template or SetOption changed) | device warning | **Yes** | Yes, adds and removes entities | #112 |
+| Discovery turned off after pairing (empty config, `SetOption19 1`) | device warning | **Yes** | Removes the device | Homey can't remove a device, and it keeps working, so it warns until discovery is back (#155). |
+| Two devices on the same Topic | device warning naming the other | **Yes** | Repair issue, adds neither | #155 |
 | Firmware version | device setting | **Yes** | Diagnostic sensor | Read-only. There's no "new Tasmota version" trigger. |

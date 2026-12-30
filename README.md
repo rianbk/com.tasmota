@@ -89,6 +89,14 @@ Check the device's module and template in its web page (**Configuration → Conf
 
 While the warning shows, the device isn't offered again under another device type when pairing.
 
+### "Tasmota discovery is off on this device"
+
+The device announced that its Tasmota discovery is off, usually because `SetOption19 1` (or `Discover 0`) was set on it. It keeps working in Homey, but changes made in Tasmota, such as a new name, template or sensor, no longer reach Homey. Run `SetOption19 0` in its console; the warning clears when the device announces itself again.
+
+### "… uses the same MQTT topic as this device"
+
+Two Tasmota devices have the same **Topic** (Configuration → MQTT in Tasmota, or the `Topic` command), often after copying one device's settings to another. Both then act on every command Homey sends, and Homey can't tell their states apart. Give one of them a different Topic; the warning clears straight away.
+
 ### A sensor reading stopped updating after I removed a sensor
 
 On a device with several sensors of the same kind (two DS18B20s, for example), the usual reading (Temperature) stays with the sensor it showed when the device was added, so a sensor that fails to start once doesn't move readings around. If you remove that sensor for good, the usual reading stops updating: delete the device in Homey and add it again, and the reading moves to one of the remaining sensors.

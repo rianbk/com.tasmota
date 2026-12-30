@@ -1,7 +1,7 @@
 import { EventEmitter } from 'events';
 import { MqttClient } from './MqttClient.js';
 import { TasmotaDiscoveryPayload, type SensorsPayload } from './TasmotaDiscoveryPayload.js';
-import { buildLwtTopic } from './TopicBuilder.js';
+import { buildLwtTopic, buildTopic, PREFIX_CMND } from './TopicBuilder.js';
 
 export interface DiscoveredDevice {
   config: TasmotaDiscoveryPayload;
@@ -162,5 +162,18 @@ export class DiscoveryManager extends EventEmitter {
   /** Get a specific device by MAC */
   getDevice(mac: string): DiscoveredDevice | undefined {
     return this.devices.get(mac);
+  }
+
+  /**
+   * Other Tasmota devices with the same command topic as this one: two devices left on the same
+   * Topic both act on its commands and their replies can't be told apart.
+   */
+  sharingTopic(mac: string): DiscoveredDevice[] {
+    const own = this.devices.get(mac);
+    if (!own) return [];
+    const topic = buildTopic(own.config.topicParts, PREFIX_CMND, '');
+    return [...this.devices.entries()]
+      .filter(([other, d]) => other !== mac && buildTopic(d.config.topicParts, PREFIX_CMND, '') === topic)
+      .map(([, d]) => d);
   }
 }
